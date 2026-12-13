@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worms 2 web</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/main.js"></script>
+</head>
+<body>
+
+<!-- The start page is the game's scene drawn anew (style.css): a night sky with the title, the match menu in
+     boxes like the game's labels, and at the foot a strip of ground (#land: src/landscape.ts draws it) over the
+     water that holds the small print. -->
+<main id="start">
+  <div id="stars" aria-hidden="true"></div>
+  <header id="sky">
+    <div class="col">
+      <h1>Worms 2 web</h1>
+      <p class="sub">Fan project. Not affiliated with or endorsed by Team17.</p>
+    </div>
+  </header>
+
+  <div id="ground">
+    <div class="col layout">
+      <div class="menu">
+        <section id="result" aria-live="polite" hidden>
+          <h2 id="result-title">round</h2>
+          <p id="result-text"></p>
+          <p id="result-score"></p>
+          <table id="result-table">
+            <thead><tr><th>Team</th><th>Worms left</th><th>Kills</th><th>Damage done</th></tr></thead>
+            <tbody id="result-rows"></tbody>
+          </table>
+        </section>
+        <section id="match" aria-label="Match"></section>
+      </div>
+      <div class="side">
+      <aside class="fire" aria-label="Start the game">
+        <div id="roster" aria-hidden="true"></div>
+        <button id="play" type="button">Play</button>
+        <p id="status" role="status" data-kind="idle">Loading…</p>
+        <p class="foot"><button id="end-match" type="button" class="link" hidden>End this match</button></p>
+      </aside>
+      <section id="terrain" class="panel" aria-label="Terrain">
+        <h2>terrain</h2>
+        <button id="terrain-open" type="button" class="tview" aria-label="Show the terrain larger" disabled><canvas id="terrain-small" width="544" height="198"></canvas></button>
+        <p id="terrain-name" class="note">Loading…</p>
+      </section>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="land" aria-hidden="true"></canvas>
+  <footer id="water">
+    <div class="col">
+      <h2>about</h2>
+      <p>Worms 2 (1997) in the browser: the PC game's own code, translated ahead of time and compiled to WebAssembly,
+        with its picture, sound and input reimplemented for the page.</p>
+      <p>You bring your own copy of the game: this page holds none of its code or data. Saves stay in this browser.</p>
+      <p>While playing, <kbd>Home</kbd> opens the page's bar: full screen, frame rate, quit.</p>
+      <p><button id="show-log" type="button" class="link">Show the log</button></p>
+    </div>
+  </footer>
+</main>
+
+<div id="stage" hidden>
+  <canvas id="screen" width="640" height="480" tabindex="0"></canvas>
+  <div id="bar" hidden data-nfsu2-ui>
+    <span id="fps">– fps</span>
+    <button id="full" type="button">Full screen</button>
+    <button id="quit" type="button">Quit game</button>
+  </div>
+</div>
+
+<dialog id="terraindlg" aria-labelledby="terrain-title">
+  <h2 id="terrain-title">terrain</h2>
+  <canvas id="terrain-large" width="1920" height="696"></canvas>
+  <div class="actions"><button id="terrain-close" type="button">Close</button></div>
+</dialog>
+
+<dialog id="schemedlg" aria-labelledby="scheme-title">
+  <h2 id="scheme-title">rules and weapons compared</h2>
+  <p class="note">Lines in which the schemes differ are the bright ones. A weapon: ∞ without end, ×3 three of it, "after 4 turns" not before the fifth turn, "crates" it can come in a weapon crate.</p>
+  <h3>Rules</h3>
+  <div class="tscroll"><table id="rules-table" class="cmp"></table></div>
+  <h3>Weapons</h3>
+  <div class="tscroll"><table id="weapons-table" class="cmp"></table></div>
+  <div class="actions"><button id="scheme-close" type="button">Close</button></div>
+</dialog>
+
+<dialog id="logdlg">
+  <h2>log</h2>
+  <textarea id="logtext" readonly spellcheck="false"></textarea>
+  <div class="actions"><button id="log-close" type="button">Close</button></div>
+</dialog>
+
+</body>
+</html>

@@ -1,0 +1,22 @@
+# The game and everything made from it never go in the repo:
+# the game folder lives outside it (Team17's copyrighted content),
+# the C translated from worms2.exe (tools/w2_lift.sh),
+/gen/
+# the compiled modules and logs,
+/out/
+# screenshots (they show the game's art), the game's own data and saves.
+/dev/screens/
+*.dir
+*.img
+*.st1
+
+# Tools and build output
+/.venv
+/deps
+node_modules
+/web-w2/dist/
+__pycache__/
+*.pyc
+*.o
+*.log
+.DS_Store

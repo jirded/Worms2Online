@@ -1,0 +1,7 @@
+# tools/lift.py: callees that can return past their caller.  The lifter takes
+# every call to return to the next instruction; these drop their own return
+# address and their ret goes to the caller's caller.  After a direct call to
+# one of them the lifted caller compares the address the callee returned to
+# (c->eip) with its own and returns as well when they differ.
+#   address  what
+# (none found in worms2.exe yet)

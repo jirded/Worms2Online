@@ -1,0 +1,125 @@
+// Before a game starts: the files that say what it is to play, written into the save folder (OPFS, which the
+// game sees laid over its read-only game folder, so its data\game.dat is ours).
+//   data/game.dat  the match of the menu, on the template of the game folder's own game.dat (gamedat.ts)
+//   data/land.dat  the chosen ready-made terrain; removed for the game folder's own ("the original game's last terrain")
+// The game folder comes from the server: /data-manifest lists it, /data/<path> is a file.
+import { SAVE_DIR } from './game';
+import { blankGame, cleanSpeech, toStock, writeMatch } from './gamedat';
+import { applyScheme, parseOpt, parseWep, timesOf } from './scheme';
+import { parseStats, type RoundStats } from './stats';
+import { optionsIni, resolutionIni, sizesOf } from './display';
+import { viewportPixels, type Level, type MenuState } from './menu';
+
+export interface Manifest { files: ({ p: string; s: number; m: number } | { p: string; d: 1 })[] }
+
+export async function fetchManifest(): Promise<Manifest> {
+  const r = await fetch('/data-manifest');
+  if (!r.ok) throw new Error(`the server did not list the game folder (${r.status})`);
+  return await r.json() as Manifest;
+}
+/** a file of the game folder by its path, whatever case the folder writes it in */
+export function findFile(m: Manifest, path: string): string | null {
+  const want = path.toLowerCase();
+  for (const f of m.files) if (!('d' in f) && f.p.toLowerCase() === want) return f.p;
+  return null;
+}
+/** the schemes of the game folder: the rules (Options/<name>.opt) and the weapons (Weapons/<name>.wep) */
+export interface SchemeFile { path: string; name: string }
+export function schemesOf(m: Manifest): { rules: SchemeFile[]; weapons: SchemeFile[] } {
+  const pick = (re: RegExp) => m.files.filter(f => !('d' in f)).map(f => ({ path: f.p, mm: re.exec(f.p) })).filter(x => x.mm)
+    .map(x => ({ path: x.path, name: x.mm![1] })).sort((a, b) => a.name.localeCompare(b.name));
+  return { rules: pick(/^options\/([^/]+)\.opt$/i), weapons: pick(/^weapons\/([^/]+)\.wep$/i) };
+}
+/** the sound banks: the folders of Data/Wav/Speech that hold voices (the voices in that folder itself are the
+ *  default, and what the game plays for a sample a bank does not have: its loader 0x449440) */
+export function voicesOf(m: Manifest): string[] {
+  return [...voiceFilesOf(m).keys()].filter(b => b).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+/** each bank's own samples (their paths in the game folder); '' is the default bank */
+export function voiceFilesOf(m: Manifest): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const f of m.files) {
+    const mm = 'd' in f ? null : /^data\/wav\/speech\/(?:([^/]+)\/)?[^/]+\.wav$/i.exec(f.p);
+    if (!mm || (mm[1] !== undefined && !cleanSpeech(mm[1]))) continue;
+    const k = mm[1] ?? '';
+    out.set(k, [...(out.get(k) ?? []), f.p]);
+  }
+  return out;
+}
+/** where the server has a file of the game folder */
+export const dataUrl = (path: string) => '/data/' + path.split('/').map(encodeURIComponent).join('/');
+/** whether the game folder has a game.dat of its own to take the weapons and rules from */
+export const hasTemplate = (m: Manifest) => findFile(m, 'data/game.dat') !== null;
+/** a rules file's round and turn time, for the menu */
+export async function rulesTimes(path: string) { return timesOf(parseOpt(await fileOf(path))); }
+
+/** the ready-made terrains: Levels/Import/**.dat of the size a terrain has (the folder's other .dat files are pictures) */
+export function levelsOf(m: Manifest): Level[] {
+  const out: Level[] = [];
+  for (const f of m.files) {
+    if ('d' in f || f.s < 1_000_000) continue;
+    const mm = /^levels\/import\/(?:(.+)\/)?([^/]+)\.dat$/i.exec(f.p);
+    if (mm) out.push({ path: f.p, group: mm[1] ?? 'Other', name: mm[2] });
+  }
+  return out.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+/** a file of the game folder, from the server */
+export async function fileOf(path: string): Promise<Uint8Array> {
+  const r = await fetch(dataUrl(path));
+  if (!r.ok) throw new Error(`${path}: ${r.status} ${r.statusText}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function saveDir(path: string[], create: boolean) {
+  let d = await (await navigator.storage.getDirectory()).getDirectoryHandle(SAVE_DIR, { create });
+  for (const p of path) d = await d.getDirectoryHandle(p, { create });
+  return d;
+}
+async function writeSave(path: string, data: Uint8Array) {
+  const parts = path.split('/'), d = await saveDir(parts.slice(0, -1), true);
+  const w = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createWritable();
+  try { await w.write(data as unknown as FileSystemWriteChunkType); await w.close(); }
+  catch (e) { try { await w.abort(); } catch { /* closed already */ } throw e; }
+}
+async function removeSave(path: string) {
+  const parts = path.split('/');
+  try { await (await saveDir(parts.slice(0, -1), false)).removeEntry(parts[parts.length - 1]); }
+  catch (e) { if ((e as DOMException).name !== 'NotFoundError') throw e; }
+}
+
+/** what the game wrote at the end of the round it has just played (data/stats.dat of the save folder), or null
+ *  when it wrote none (it was stopped) */
+export async function readRound(log: (s: string) => void): Promise<RoundStats | null> {
+  try {
+    const f = await (await (await saveDir(['data'], false)).getFileHandle('stats.dat')).getFile();
+    return parseStats(new Uint8Array(await f.arrayBuffer()));
+  } catch (e) {
+    if ((e as DOMException).name !== 'NotFoundError') log(`[page] the round's statistics: ${e}`);
+    return null;
+  }
+}
+
+/** writes what the game is to play: one round of the match, `wins` being the rounds each team has won so far.
+ *  Throws with a sentence for the player when it cannot. */
+export async function prepareMatch(m: Manifest, s: MenuState, log: (s: string) => void, wins: number[] = []): Promise<void> {
+  const tpl = findFile(m, 'data/game.dat');
+  if (!tpl && !(s.rules && s.weapons)) throw new Error('Your game folder has no rules or no weapons to play with (Options/*.opt, Weapons/*.wep), and no Data/game.dat to take them from.');
+  // the scheme: the chosen files' over the game folder's game.dat (or over nothing, when it has none)
+  const stock = tpl ? toStock(await fileOf(tpl)) : blankGame();
+  applyScheme(stock, s.rules ? parseOpt(await fileOf(s.rules)) : null, s.weapons ? parseWep(await fileOf(s.weapons)) : null);
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  await writeSave('data/game.dat', writeMatch(stock, s.match, seed, undefined, wins, s.display.background));
+  await removeSave('data/stats.dat');                    // the last round's: this round writes its own
+  if (s.level) {
+    const land = await fileOf(s.level);
+    if (!(land[0] === 0x4c && land[1] === 0x4e && land[2] === 0x44 && land[3] === 0x1a)) throw new Error(`${s.level} is not a terrain file.`);
+    await writeSave('data/land.dat', land);
+  } else await removeSave('data/land.dat');
+  // the picture: the modules' settings (the save folder's files are read before the game folder's)
+  const ascii = (t: string) => Uint8Array.from(t, ch => ch.charCodeAt(0));
+  const sizes = sizesOf(s.display.screen, ...viewportPixels());
+  if (sizes) await writeSave('ReSolution.ini', ascii(resolutionIni(sizes, s.display.zoom))); else await removeSave('ReSolution.ini');
+  await writeSave('ExtendedOptions.ini', ascii(optionsIni(s.display)));
+  log(`[page] picture: ${sizes ? `${sizes.w}x${sizes.h}, a cavern ${sizes.cavernW}x${sizes.cavernH}, zooming ${s.display.zoom ? 'on' : 'off'}` : 'the original 640x480'}, background ${s.display.background}, blood ${s.display.blood ? 'on' : 'off'}, the computer ${s.display.fastCpu ? 'fast' : 'as it was'}`);
+  log(`[page] match written:${s.match.teams.map(t => `${t.name} (${t.control}${t.speech ? `, voices ${t.speech}` : ''})`).join(' v ')}, ${s.match.wormsPerTeam} worms of ${s.match.energy}, turns of ${s.match.turnTime} s, terrain ${s.level || 'the game folder\'s own'}, rules ${s.rules || 'the game.dat\'s'}, weapons ${s.weapons || 'the game.dat\'s'}`);
+}

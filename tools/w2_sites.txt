@@ -1,0 +1,63 @@
+# Live sites of worms2.exe v1.05 (tools/lift.py LIVESITES): the instructions that W2-Plus's modules patch in
+# memory when they are loaded.  The lifted game reads these bytes from guest memory each time, so what a module
+# writes there takes effect (and the game is Team17's own while nothing is written).
+# Found by comparing memory dumps of the original game with the file (dev/memdump.ps1, dev/memvar.py,
+# dev/siteinsn.py); the runtime's own log of a module's patches is W2_PATCHLOG=1 (dev/patchcmp.py compares).
+#
+# <instruction address> <kind> [...]     kinds: tools/lift.py _live_sites
+
+# ---- wkReSolution.dll: the screen's size.  640, 480 and their halves as constants.
+00433e89 imm            # push 480   (the game's settings loader 0x433ca0)
+00433e91 imm            # push 640
+00446699 imm            # push 320<<16      the display's set-up 0x446630
+004466b0 imm            # push 640<<16
+004466d1 imm            # mov [eax+0x3114], 640
+004466db imm            # mov eax, 480
+00446704 imm            # push 320<<16
+00446715 imm            # push 480<<16
+0044671a imm            # push 640<<16
+00446735 imm            # push 240<<16
+0044673a imm            # mov [ecx+0x3114], 640
+0044674a imm            # push 320<<16
+0044674f imm            # mov [ecx+0x3118], 480
+00446770 imm            # push 480<<16
+00446775 imm            # push 640<<16
+004285fe callnop 9      # mov eax,[esi+0x74]; mov ecx,[eax+0x9dcc] -> call wkReSolution+0x6460
+
+# ---- wkReSolution.dll: zooming (its calls in place of the game's own drawing and camera functions)
+00407f34 call
+00407f42 call
+0040cf0f call
+0040cf3e call
+00428707 call
+0042870e call
+00428715 call
+004348b1 call
+00439cf2 call
+004466c6 call
+004468f0 call
+00446a44 call
+0045b2aa call
+
+# ---- wkExtendedOptions.dll, RedBlood=1: `cmp ecx, 1` -> `cmp ecx, ecx; nop`
+0041a8f5 alt 3 39c990
+
+# ---- wkExtendedOptions.dll, FastCPU=1 (done by runtime/w2/w2_fastcpu.c; found as dev/fastcpu_scan.py shows)
+00457c2d call           # the computer's task: call 0x4577f0 -> the hook
+00455317 imm            # push 0x3fb -> 0x3fc: no thinking bubble
+00455955 imm
+
+# ---- Room for a big screen, made at lift time (`range <from> <to> const <old> <new>`): what wkHighMem.dll
+# does by replacing the functions with its own.  More is drawn on a 1920x1080 screen than on 640x480, and the
+# game's list of what to draw in a frame is of a fixed size: 0x400 commands in 0x10000 bytes (the object at
+# +0: bytes left, +4: the commands, +0x10004: how many, +0x10008: a pointer to each; 0x11008 bytes in all).
+# A full list makes the original write through a null pointer.  Four times the bytes, eight times the commands:
+range 0040ed20 0040ed61 const 10000 40000      # the two functions that empty the list
+range 0040ed20 0040f330 const 10004 40004      # the twelve that add to it
+range 0040ed20 0040f330 const 10008 40008
+range 0040ed20 0040f330 const 400 2000
+range 0040f335 0040f36e const 10004 40004      # the one that draws it (0x40f330)
+range 0040f335 0040f36e const 10008 40008
+range 00440b16 00440b1b const 11008 48008      # where it is allocated
+# ... and the pool the sprites and pictures live in: 9 MB -> 90 MB
+range 0042bb38 0042bb3d const 900000 5a00000

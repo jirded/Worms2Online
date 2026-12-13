@@ -1,0 +1,10 @@
+{
+  "name": "worms2-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Worms 2 in the browser: the build tools of the page (web-w2/build.mjs)",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

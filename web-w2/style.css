@@ -1,0 +1,183 @@
+/* The start page and the stage.  All CSS and one canvas the page draws itself (src/landscape.ts): no images,
+   nothing of the game's own artwork.
+   The start page is the game's scene, drawn anew: its night sky (dark blue down to a warm horizon, a few stars),
+   the match menu in boxes like the game's own labels (black, a thin light edge), each team in the colour the game
+   gives it, and at the foot a strip of ground with the game's golden edge over layered water, which holds the
+   small print. */
+:root {
+  --night: #090c24; --dusk: #171a40; --horizon: #3b2b20;            /* the sky, from the top down */
+  --box: rgb(3 4 12 / 0.9); --box-solid: #0b0d1f; --inset: #04050d; /* a label box; the same not seen through; a field in it */
+  --edge: rgb(255 255 255 / 0.2); --edge-strong: rgb(255 255 255 / 0.55);
+  --text: #f3f1ea; --dim: #a7abc9;
+  --gold: #f2c14e; --gold-deep: #a97b1c; --gold-ink: #24190a;       /* the stars, the ground's edge, Play */
+  --earth: #7d5249; --earth-deep: #563630; --earth-edge: #e2b45c;
+  --sea-light: #6cc2ba; --sea: #2f8f90; --sea-deep: #1a5c66;
+  --bad: #ff9a8a;
+  --team: var(--text);                                              /* a team's colour: menu.ts sets it per team */
+  --type: "Segoe UI Variable Display", "Segoe UI", ui-rounded, system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; margin: 0; }
+body { background: var(--sea-deep); color: var(--text); font: 16px/1.5 var(--type); }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.45; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+h2 { margin: 0 0 16px; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: 0.01em; }
+h2::first-letter { text-transform: uppercase; }
+.col { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+.link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- the sky */
+#start { position: relative; isolation: isolate; overflow: clip; background: linear-gradient(var(--night), var(--dusk) 60%, var(--horizon)); }
+#start[hidden] { display: none; }
+#stars { position: absolute; z-index: -1; left: 0; top: 0; width: 1px; height: 1px; border-radius: 50%; }
+#sky { padding: 44px 0 30px; }
+h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; font-weight: 800; letter-spacing: -0.01em; }
+.sub { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+
+/* ---- the menu, in boxes like the game's labels; beside it what starts the game */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.menu, #match { display: grid; gap: 16px; }
+.panel, .fire, #result { padding: 22px 24px; background: var(--box); border: 1px solid var(--edge); border-radius: 10px; }
+#match input[type="text"], #match select { min-width: 0; color: var(--text); background: var(--inset); border: 1px solid var(--edge);
+  border-radius: 6px; padding: 7px 10px; }
+#match input[type="text"]:hover, #match select:hover:not(:disabled) { border-color: var(--edge-strong); }
+#match select:disabled { opacity: 0.5; }
+#match.locked { opacity: 0.55; }
+.teams { list-style: none; margin: 0 0 14px; padding: 0; }
+.team { padding: 10px 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
+.team:first-child { padding-top: 0; }
+.trow { display: grid; grid-template-columns: 1fr auto minmax(0, 200px) auto; gap: 8px; align-items: center; }
+/* a team's name as the game writes it over its worms: in the team's colour */
+#match input.tname { color: var(--team); border-color: var(--team); font-weight: 700; }
+.tvoicebox { display: flex; gap: 4px; min-width: 0; }
+.tvoice { min-width: 0; flex: 1; }
+.team details { margin-top: 6px; }
+.team summary { cursor: pointer; color: var(--dim); font-size: 14px; width: max-content; }
+.team summary:hover { color: var(--text); }
+.worms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.small { padding: 7px 12px; font-size: 14px; font-weight: 600; color: var(--text); background: transparent; border: 1px solid var(--edge); border-radius: 6px; }
+.small:hover:not(:disabled) { border-color: var(--edge-strong); background: rgb(255 255 255 / 0.06); }
+.fields { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0 0; }
+h2 + .fields { margin-top: 0; }
+.field { display: grid; gap: 4px; font-size: 14px; color: var(--dim); }
+.field select { width: 100%; font-size: 16px; }
+.fields .field:first-child:has(select[aria-label="Terrain"]) { flex: 1 1 260px; }
+.note { margin: 14px 0 0; max-width: 68ch; font-size: 14px; color: var(--dim); }
+/* what the chosen rules and weapons are: the rules as cells (a label over its value), the weapons as tags */
+.scheme { display: grid; gap: 10px; margin: 16px 0 14px; }
+.sinfo { padding: 16px 18px 18px; background: var(--inset); border: 1px solid var(--edge); border-radius: 6px; font-size: 14px; }
+.sinfo:empty { display: none; }
+.sinfo h3, dialog h3 { margin: 0 0 12px; font-size: 15px; line-height: 1.3; font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px 20px; margin: 0; }
+.stats dt, .wgroups dt { color: var(--dim); font-size: 13px; }
+.stats dd, .wgroups dd { margin: 0; }
+.wgroups { display: grid; gap: 12px; margin: 0; }
+.wgroups dt { margin-bottom: 5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.chips li { padding: 1px 8px; white-space: nowrap; background: rgb(255 255 255 / 0.05); border: 1px solid var(--edge); border-radius: 4px; }
+.chips b { margin-left: 6px; color: var(--gold); font-weight: 700; }
+.chips small { margin-left: 6px; color: var(--dim); font-size: 12px; }
+
+/* beside the menu, and staying in view: what starts the game (the teams as the game lists them, then Play), and
+   the terrain's picture */
+.side { position: sticky; top: 20px; display: grid; gap: 16px; }
+#terrain { padding: 18px 24px 20px; }
+#terrain h2 { margin-bottom: 12px; }
+.tview { display: block; width: 100%; padding: 0; overflow: hidden; background: var(--inset); border: 1px solid var(--edge); border-radius: 6px; cursor: zoom-in; }
+.tview:hover:not(:disabled) { border-color: var(--edge-strong); }
+.tview canvas, #terrain-large { display: block; width: 100%; height: auto; }
+#terrain .note { margin-top: 10px; }
+#terraindlg { width: min(1500px, 96vw); }
+/* every scheme side by side */
+#schemedlg { width: min(1180px, 96vw); max-height: 92vh; }
+#schemedlg h3 { margin-top: 22px; }
+#schemedlg .note { margin-top: 0; }
+.tscroll { overflow-x: auto; }
+.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cmp th, .cmp td { padding: 5px 12px 5px 0; text-align: left; vertical-align: top; border-bottom: 1px solid rgb(255 255 255 / 0.09); font-weight: 400; }
+.cmp thead th { position: sticky; top: 0; font-weight: 700; background: var(--box-solid); border-bottom-color: var(--edge-strong); }
+.cmp tbody th { color: var(--dim); min-width: 150px; }
+.cmp .chosen { color: var(--gold); }
+.cmp tr.same td { color: var(--dim); }
+.cmp tr.same td.chosen { color: var(--gold-deep); }
+#terrain-large { border: 1px solid var(--edge); border-radius: 6px; }
+#roster { display: grid; gap: 6px; margin-bottom: 20px; }
+.rteam { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 6px; align-items: center; }
+.rname { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px;
+  font-size: 14px; font-weight: 700; color: var(--team); background: var(--inset); border: 1px solid var(--edge-strong); border-radius: 4px; }
+.rbar { height: 18px; background: var(--team); border: 1px solid var(--edge-strong); border-radius: 4px; }
+#play { display: block; width: 100%; padding: 15px 16px; font-size: 24px; line-height: 1.1; font-weight: 800; color: var(--gold-ink);
+  background: var(--gold); border: 0; border-radius: 8px; box-shadow: 0 4px 0 var(--gold-deep); transition: transform 0.06s, box-shadow 0.06s; }
+#play:hover:not(:disabled) { background: #f7cf6c; }
+#play:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-deep); }
+#status { margin: 16px 0 0; color: var(--dim); min-height: 1.5em; }
+#status[data-kind="bad"] { color: var(--bad); }
+.foot { margin: 6px 0 0; }
+.fire .link { color: var(--dim); }
+
+/* what a round came to */
+#result { border-color: var(--gold); }
+#result[hidden] { display: none; }
+#result h2 { margin-bottom: 4px; font-size: 14px; font-weight: 600; color: var(--dim); }
+#result p { margin: 0; }
+#result-text { font-size: 28px; line-height: 1.15; font-weight: 800; }
+#result #result-score { margin-top: 4px; color: var(--gold); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#result-table { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 15px; }
+#result-table th { text-align: left; font-weight: 600; color: var(--dim); padding: 4px 8px 4px 0; border-bottom: 1px solid var(--edge); }
+#result-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); font-variant-numeric: tabular-nums; }
+#result-table tr:last-child td { border-bottom: 0; }
+
+/* ---- the foot: a strip of ground (src/landscape.ts; a click blows a hole in it), and the water over its feet */
+#land { display: block; width: 100%; height: 190px; margin-top: 36px; cursor: crosshair; touch-action: manipulation; }
+#water { position: relative; margin-top: -22px; padding: 62px 0 56px; color: #eaf7f5;
+  background: linear-gradient(var(--sea-light) 0 7px, var(--sea) 7px 30px, var(--sea-deep) 30px); }
+#water::before, #water::after { content: ""; position: absolute; left: 0; right: 0; background-repeat: repeat-x; }
+#water::before { top: -11px; height: 12px; background-image: radial-gradient(ellipse 24px 11px at 50% 100%, var(--sea-light) 96%, transparent); background-size: 46px 12px; }
+#water::after { top: -3px; height: 10px; background-image: radial-gradient(ellipse 24px 9px at 50% 100%, var(--sea) 96%, transparent); background-size: 46px 10px; background-position: 23px 0; }
+#water p { margin: 0 0 10px; max-width: 64ch; }
+#water p:last-child { margin: 18px 0 0; }
+#water :focus-visible { outline-color: #eaf7f5; }
+kbd { font: inherit; font-size: 14px; padding: 1px 7px; border: 1px solid rgb(234 247 245 / 0.6); border-radius: 4px; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  /* Play stays in reach at the bottom of the window; the list of teams is the menu's own there */
+  .side { display: contents; }
+  .fire { position: sticky; bottom: 0; order: 3; padding: 12px 16px; background: var(--box-solid); border-radius: 10px 10px 0 0; }
+  #roster { display: none; }
+  #play { padding: 12px 16px; font-size: 22px; }
+  #status { margin-top: 10px; font-size: 14px; }
+  #land { height: 140px; }
+}
+@media (max-width: 560px) {
+  .worms { grid-template-columns: repeat(2, 1fr); }
+  .trow { grid-template-columns: 1fr 1fr; }
+  .col { padding: 0 12px; }
+  .panel, #result { padding: 18px 16px; }
+  #sky { padding: 28px 0 22px; }
+}
+@media (prefers-reduced-motion: reduce) { #play { transition: none; } }
+
+/* ---- the stage: the game's picture as large as fits; its pixels kept sharp, or smoothed (the menu's "Stretched") */
+#screen.smooth { image-rendering: auto; }
+#stage { position: fixed; inset: 0; background: #000; display: grid; place-items: center; }
+#stage[hidden] { display: none; }
+#screen { --game-aspect: 1.3333; display: block; outline: none; cursor: none; image-rendering: pixelated;
+  width: min(100vw, 100vh * var(--game-aspect)); height: min(100vh, 100vw / var(--game-aspect)); }
+#bar { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; align-items: center; padding: 8px 10px;
+  background: var(--box-solid); border: 1px solid var(--edge); border-radius: 8px; font-size: 14px; }
+#bar[hidden] { display: none; }
+#bar button { padding: 6px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--edge); border-radius: 6px; }
+#bar button:hover { border-color: var(--edge-strong); }
+#fps { color: var(--dim); min-width: 52px; font-variant-numeric: tabular-nums; }
+
+dialog { width: min(960px, 94vw); background: var(--box-solid); color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+#logtext { width: 100%; height: 60vh; resize: none; background: var(--inset); color: var(--text); border: 1px solid var(--edge);
+  border-radius: 6px; padding: 8px; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre; }
+.actions { margin-top: 12px; text-align: right; }
+.actions button { padding: 7px 16px; color: var(--text); background: transparent; border: 1px solid var(--edge); border-radius: 6px; }
+.actions button:hover { border-color: var(--edge-strong); }
