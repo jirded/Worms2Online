@@ -22,6 +22,8 @@
 // Not set by this writer and left as they are: 0xa9e and 0xaa0 (two u16 the front end starts at 200 and 120;
 // a file W2-Plus wrote for a 1920x1080 screen had 420 and 180), 0xc51 (rounds to win).
 
+import { tx } from './i18n';
+
 export const OPT_FIELDS = 31, WEAPONS = 38, WEP_HEADER = 0x18, WEP_RECORD = 0x8c, WEP_SIZE = WEP_HEADER + WEAPONS * WEP_RECORD;
 
 /** the slot of the game's weapon list each weapon of a .wep file fills */
@@ -197,30 +199,30 @@ export function rulesRows(r: Rules, all = false): { label: string; value: string
   const out: { label: string; value: string }[] = [];
   const row = (label: string, value: string | null, show = true) => { if (value !== null && (all || show)) out.push({ label, value }); };
   const n = (i: number) => r[i] ?? 0, has = (...f: number[]) => f.every(i => r[i] !== undefined);
-  const onOff = (i: number, on: string) => has(i) ? (n(i) ? on : 'Off') : null;
-  row('Round', has(0) ? (n(0) ? `${n(0)} min` : 'No clock') : null);
-  row('Turn', has(1) ? `${n(1)} s` : null);
-  row('Worm energy', has(28) ? String(n(28)) : null);
-  row('Retreat after a shot', has(2, 3) ? `${n(2)} s${n(3) !== n(2) ? `, ${n(3)} s off a rope` : ''}` : null);
-  row('Who picks the worm', has(19) ? (['In turn', 'The computer', 'You, with Tab'][n(19)] ?? String(n(19))) : null);
-  row('Sudden death', has(15, 16) ? ([n(16) ? 'energy falls to 1' : '', n(15) ? 'the land sinks' : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) || 'Changes nothing') : null);
-  row('Mines', has(4, 5, 6) ? (n(4) ? `Up to ${n(4)}${n(31) ? ' oil drums instead' : ''}, fuse ${n(5) <= 3 ? `${n(5)} s` : 'by chance'}${n(6) ? ', some duds' : ''}` : 'None') : null);
-  row('Fall damage', has(12) ? (n(12) ? `Up to ${n(12)}` : 'None') : null);
-  row('Weapon crates', has(23) ? (n(23) ? `Chance ${n(23)} %${n(26) ? ', booby traps' : ''}${n(27) ? ', secret weapons' : ''}` : 'None') : null);
-  row('Health crate', has(25) ? `+${n(25)}` : null, n(23) > 0);
-  row('Crates help the losing team', has(24) ? (n(24) ? 'Yes' : 'No') : null, n(24) > 0);
-  row('Artillery', onOff(29, 'Worms cannot walk'), n(29) > 0);
-  row('Unused weapons kept for the next round', onOff(22, 'On'), n(22) > 0);
-  row('Girders', has(18) ? (n(18) ? 'Only near the worm' : 'Anywhere') : null, n(18) > 0);
-  row('Pause between turns', has(21) ? `${n(21)} s` : null, false);
-  row('Wind', has(7) ? `Strength ${n(7)}` : null, false);
-  row('Indestructible border', onOff(17, 'On'), false);
+  const onOff = (i: number, on: string) => has(i) ? (n(i) ? on : tx('Off')) : null;
+  row(tx('Round'), has(0) ? (n(0) ? `${n(0)} min` : tx('No clock')) : null);
+  row(tx('Turn'), has(1) ? `${n(1)} s` : null);
+  row(tx('Worm energy'), has(28) ? String(n(28)) : null);
+  row(tx('Retreat after a shot'), has(2, 3) ? `${n(2)} s${n(3) !== n(2) ? tx(', {0} s off a rope', n(3)) : ''}` : null);
+  row(tx('Who picks the worm'), has(19) ? ([tx('In turn'), tx('The computer'), tx('You, with Tab')][n(19)] ?? String(n(19))) : null);
+  row(tx('Sudden death'), has(15, 16) ? ([n(16) ? tx('energy falls to 1') : '', n(15) ? tx('the land sinks') : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) || tx('Changes nothing')) : null);
+  row(tx('Mines'), has(4, 5, 6) ? (n(4) ? `${tx('Up to {0}', n(4))}${n(31) ? tx(' oil drums instead') : ''}${tx(', fuse {0}', n(5) <= 3 ? `${n(5)} s` : tx('by chance'))}${n(6) ? tx(', some duds') : ''}` : tx('None')) : null);
+  row(tx('Fall damage'), has(12) ? (n(12) ? tx('Up to {0}', n(12)) : tx('None')) : null);
+  row(tx('Weapon crates'), has(23) ? (n(23) ? `${tx('Chance {0} %', n(23))}${n(26) ? tx(', booby traps') : ''}${n(27) ? tx(', secret weapons') : ''}` : tx('None')) : null);
+  row(tx('Health crate'), has(25) ? `+${n(25)}` : null, n(23) > 0);
+  row(tx('Crates help the losing team'), has(24) ? (n(24) ? tx('Yes') : tx('No')) : null, n(24) > 0);
+  row(tx('Artillery'), onOff(29, tx('Worms cannot walk')), n(29) > 0);
+  row(tx('Unused weapons kept for the next round'), onOff(22, tx('On')), n(22) > 0);
+  row(tx('Girders'), has(18) ? (n(18) ? tx('Only near the worm') : tx('Anywhere')) : null, n(18) > 0);
+  row(tx('Pause between turns'), has(21) ? `${n(21)} s` : null, false);
+  row(tx('Wind'), has(7) ? tx('Strength {0}', n(7)) : null, false);
+  row(tx('Indestructible border'), onOff(17, tx('On')), false);
   return out;
 }
 
 /** a weapon's share of a scheme in a few characters, for a table */
 export function weaponText(w: WeaponInfo): string {
   const have = w.stock === Infinity ? '∞' : w.stock > 0 ? `×${w.stock}` : '';
-  const when = have && w.delay ? ` after ${w.delay} turns` : '';
-  return [have + when, w.crate ? 'crates' : ''].filter(Boolean).join(', ') || '–';
+  const when = have && w.delay ? ` ${tx('after {0} turns', w.delay)}` : '';
+  return [have + when, w.crate ? tx('crates') : ''].filter(Boolean).join(', ') || '–';
 }

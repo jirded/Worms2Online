@@ -51,6 +51,8 @@
 // the page writes that byte itself.  (The first attempt took the four bytes out at 0xc58: every option from
 // 0xc50 on was then read from the wrong byte, "artillery" was 5, and the worms would turn but not walk.)
 
+import { tx } from './i18n';
+
 export const SIZE = 0xcd4, SIZE_W2PLUS = 0xcd8, VERSION = 0x500;
 export const MAX_TEAMS = 6, WORMS = 8, NAME_MAX = 17;
 /** the most worms a match has in all (the original front end's limit, as remembered: not checked in the game) */
@@ -103,16 +105,46 @@ const putU16 = (d: Uint8Array, o: number, v: number) => { d[o] = v & 0xff; d[o +
 const putU32 = (d: Uint8Array, o: number, v: number) => { putU16(d, o, v & 0xffff); putU16(d, o + 2, v >>> 16); };
 const u32 = (d: Uint8Array, o: number) => (u16(d, o) | u16(d, o + 2) << 16) >>> 0;
 
-/** a name as the game shows it: code page 1252's printable characters, at most `max` */
+/** The letters a name can have are the game's font's, one byte each.  The font is the game folder's (the letters'
+ *  pictures of Gfx.dir): the game as Team17 made it has western Europe's (code page 1252: a letter's byte is its
+ *  Latin-1 code, which is how this module wrote names from the start); a game folder set up for another language
+ *  by W2-Plus has that language's letters in the same places (a Czech one: code page 1250, so 0xe8 is "č", not
+ *  "è").  setNameCodePage says which the folder has (the page reads the folder's language.txt: main.ts). */
+let toByte: Map<string, number> | null = null;            // null: Latin-1
+let fromByte: string[] = [];
+export function setNameCodePage(cp: number): boolean {
+  toByte = null; fromByte = [];
+  if (cp === 1252 || !cp) return true;
+  try {
+    const chars = new TextDecoder(`windows-${cp}`, { fatal: false }).decode(Uint8Array.from({ length: 128 }, (_, i) => 128 + i));
+    if (chars.length !== 128) return false;
+    const m = new Map<string, number>();
+    for (let i = 0; i < 128; i++) {
+      const c = chars.codePointAt(i)!;
+      fromByte[128 + i] = chars[i];
+      if (c >= 0xa0 && c !== 0xfffd) m.set(chars[i], 128 + i);      // not the code page's gaps and controls
+    }
+    toByte = m;
+    return true;
+  } catch { fromByte = []; return false; }                // a code page this browser does not know: Latin-1
+}
+const byteOf = (ch: string): number => {
+  const c = ch.codePointAt(0)!;
+  if (c >= 0x20 && c < 0x7f) return c;
+  if (toByte) return toByte.get(ch) ?? -1;
+  return c >= 0xa0 && c <= 0xff ? c : -1;
+};
+/** a name as the game shows it: the printable characters its font has (above), at most `max` */
 export function cleanName(s: string, max = NAME_MAX): string {
   let out = '';
-  for (const ch of s.trim()) {
-    const c = ch.codePointAt(0)!;
-    if (c >= 0x20 && c <= 0xff && c !== 0x7f && !(c >= 0x80 && c < 0xa0)) out += ch;
+  for (const ch of s.normalize('NFC').trim()) {
+    if (byteOf(ch) >= 0) out += ch;
     if (out.length >= max) break;
   }
   return out;
 }
+/** `said` when the game's font has all its letters (a word of the page's language), else `otherwise` */
+export const nameOr = (said: string, otherwise: string) => cleanName(said, said.length) === said ? said : otherwise;
 /** a sound bank's folder name as the team record can hold it: one folder, no path ('' when it is not that) */
 export function cleanSpeech(s: string | undefined): string {
   if (typeof s !== 'string' || s.length > SPEECH_MAX || /[\\/:*?"<>|]/.test(s) || s === '.' || s === '..') return '';
@@ -120,12 +152,12 @@ export function cleanSpeech(s: string | undefined): string {
 }
 function getStr(d: Uint8Array, o: number, max: number): string {
   let s = '';
-  for (let i = 0; i < max && d[o + i]; i++) s += String.fromCharCode(d[o + i]);
+  for (let i = 0; i < max && d[o + i]; i++) s += fromByte[d[o + i]] ?? String.fromCharCode(d[o + i]);
   return s;
 }
 function putStr(d: Uint8Array, o: number, room: number, s: string) {
   d.fill(0, o, o + room);
-  for (let i = 0; i < s.length && i < room - 1; i++) d[o + i] = s.charCodeAt(i) & 0xff;
+  for (let i = 0; i < s.length && i < room - 1; i++) { const b = byteOf(s[i]); d[o + i] = b >= 0 ? b : s.charCodeAt(i) & 0xff; }
 }
 
 /** what is wrong with a game.dat, or null */
@@ -213,27 +245,27 @@ export function readMatch(stock: Uint8Array): Match {
 
 /** what the page's menu allows of a match (the numbers the game was seen to take) */
 export function checkMatch(m: Match): string | null {
-  if (m.teams.length < 2 || m.teams.length > MAX_TEAMS) return `A match has 2 to ${MAX_TEAMS} teams.`;
-  if (m.teams.some(t => !cleanName(t.name))) return 'Every team needs a name.';
-  if (!(m.wormsPerTeam >= 1 && m.wormsPerTeam <= WORMS)) return `A team plays with 1 to ${WORMS} worms.`;
-  if (m.wormsPerTeam * m.teams.length > MAX_WORMS_IN_ALL) return `A match has at most ${MAX_WORMS_IN_ALL} worms in all: ${m.teams.length} teams can have ${Math.floor(MAX_WORMS_IN_ALL / m.teams.length)} each.`;
-  if (!(m.energy >= 1 && m.energy <= 500)) return 'A worm\'s energy is 1 to 500.';
-  if (!(m.turnTime >= 5 && m.turnTime <= 600)) return 'A turn is 5 to 600 seconds.';
-  if (!(m.roundTime >= 0 && m.roundTime <= 3600)) return 'A round is at most 60 minutes.';
-  if (!(m.roundsToWin >= 1 && m.roundsToWin <= 9)) return 'A match is won with 1 to 9 rounds.';
+  if (m.teams.length < 2 || m.teams.length > MAX_TEAMS) return tx('A match has 2 to {0} teams.', MAX_TEAMS);
+  if (m.teams.some(t => !cleanName(t.name))) return tx('Every team needs a name.');
+  if (!(m.wormsPerTeam >= 1 && m.wormsPerTeam <= WORMS)) return tx('A team plays with 1 to {0} worms.', WORMS);
+  if (m.wormsPerTeam * m.teams.length > MAX_WORMS_IN_ALL) return tx('A match has at most {0} worms in all: {1} teams can have {2} each.', MAX_WORMS_IN_ALL, m.teams.length, Math.floor(MAX_WORMS_IN_ALL / m.teams.length));
+  if (!(m.energy >= 1 && m.energy <= 500)) return tx('A worm\'s energy is 1 to 500.');
+  if (!(m.turnTime >= 5 && m.turnTime <= 600)) return tx('A turn is 5 to 600 seconds.');
+  if (!(m.roundTime >= 0 && m.roundTime <= 3600)) return tx('A round is at most 60 minutes.');
+  if (!(m.roundsToWin >= 1 && m.roundsToWin <= 9)) return tx('A match is won with 1 to 9 rounds.');
   if (m.net) {
     const names = m.net.players.map(p => cleanName(p.name, NAME_MAX - 1));
-    if (names.length < 2 || names.length > MAX_NET_PLAYERS) return `A network game has 2 to ${MAX_NET_PLAYERS} players.`;
-    if (names.some(n => !n)) return 'Every player needs a name.';
-    if (new Set(names).size !== names.length) return 'The players need different names (the game tells them apart by name).';
-    if (!(Number.isInteger(m.net.me) && m.net.me >= 0 && m.net.me < names.length)) return 'This machine is none of the players.';
-    if (m.net.players.some(p => (p.address ?? '').length >= NET_ADDRESS_SIZE)) return 'A player\'s address is too long.';
+    if (names.length < 2 || names.length > MAX_NET_PLAYERS) return tx('A network game has 2 to {0} players.', MAX_NET_PLAYERS);
+    if (names.some(n => !n)) return tx('Every player needs a name.');
+    if (new Set(names).size !== names.length) return tx('The players need different names (the game tells them apart by name).');
+    if (!(Number.isInteger(m.net.me) && m.net.me >= 0 && m.net.me < names.length)) return tx('This machine is none of the players.');
+    if (m.net.players.some(p => (p.address ?? '').length >= NET_ADDRESS_SIZE)) return tx('A player\'s address is too long.');
     for (const t of m.teams) {
       const p = t.player ?? 0;
-      if (t.control === 'human' && !(Number.isInteger(p) && p >= 0 && p < names.length)) return `The team ${t.name} belongs to no player.`;
+      if (t.control === 'human' && !(Number.isInteger(p) && p >= 0 && p < names.length)) return tx('The team {0} belongs to no player.', t.name);
     }
     for (let i = 0; i < names.length; i++)
-      if (!m.teams.some(t => t.control === 'human' && (t.player ?? 0) === i)) return `The player ${names[i]} has no team.`;
+      if (!m.teams.some(t => t.control === 'human' && (t.player ?? 0) === i)) return tx('The player {0} has no team.', names[i]);
   }
   return null;
 }
@@ -279,7 +311,7 @@ export function writeMatch(template: Uint8Array, m: Match, seed: number, land = 
     putStr(d, t + T_NAME, NAME_MAX + 1, cleanName(team.name));
     putStr(d, t + T_SPEECH, SPEECH_MAX + 1, cleanSpeech(team.speech));
     for (let w = 0; w < WORMS; w++)
-      putStr(d, t + T_WORMS + w * WORM_SIZE + 2, NAME_MAX + 1, cleanName(team.worms[w] ?? '') || `Worm ${w + 1}`);
+      putStr(d, t + T_WORMS + w * WORM_SIZE + 2, NAME_MAX + 1, cleanName(team.worms[w] ?? '') || nameOr(tx('Worm {0}', w + 1), `Worm ${w + 1}`));
   }
   putU16(d, OFF_ROUND_TIME, m.roundTime);
   putU16(d, OFF_TURN_TIME, m.turnTime);

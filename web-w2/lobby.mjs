@@ -26,7 +26,9 @@
 //                 joined {room: {id, name, locked, max}, you, host, members: [{id, name, team, ready}], state, playing}
 //                 members {members, host, came?, went?}       who is in the room now; `host` a member's id
 //                 chat {from, name, text}   state {state}   start {start}   idle
-//                 error {code, text}             code: name, password, full, gone, playing, taken, host, ready
+//                 error {code, text, say, args}  code: name, password, full, gone, playing, taken, host, ready;
+//                                                text: the sentence in English; say, args: the same with {0}
+//                                                for a value, and the values (a page in another language)
 import crypto from 'node:crypto';
 import { acceptWs } from './ws.mjs';
 
@@ -34,11 +36,17 @@ export const MAX_MEMBERS = 6, MAX_ROOMS = 200, MAX_MESSAGE = 65536;
 const PLAYER_MAX = 16, ROOM_MAX = 40, PASSWORD_MAX = 64, CHAT_MAX = 300;
 
 /** a player's name as the game can show it and tell it from the others: code page 1252's printable characters */
+/** the letters of central Europe's code page (1250) beside Latin-1's: a game folder set up for Czech has them in
+ *  its font (the page's gamedat.ts decides what the game's file can hold) */
+const MORE_LETTERS = (() => {
+  try { return new Set([...new TextDecoder('windows-1250').decode(Uint8Array.from({ length: 128 }, (_, i) => 128 + i))].filter(ch => ch.codePointAt(0) > 0xff && ch !== '\ufffd')); }
+  catch { return new Set(); }                             // a Node without that code page: Latin-1 alone
+})();
 export function cleanPlayer(s) {
   let out = '';
-  for (const ch of String(s ?? '').trim()) {
+  for (const ch of String(s ?? '').normalize('NFC').trim()) {
     const c = ch.codePointAt(0);
-    if (c >= 0x20 && c <= 0xff && c !== 0x7f && !(c >= 0x80 && c < 0xa0)) out += ch;
+    if ((c >= 0x20 && c <= 0xff && c !== 0x7f && !(c >= 0x80 && c < 0xa0)) || MORE_LETTERS.has(ch)) out += ch;
     if (out.length >= PLAYER_MAX) break;
   }
   return out.trim();
@@ -77,7 +85,9 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
   /** a new connection: give it the way to send it an object and to close it; hand it what comes */
   function attach(sendObj, close) {
     const me = { send: sendObj, room: null, id: 0, name: '', team: null, ready: false, chats: [] };
-    const err = (code, text) => sendObj({ t: 'error', code, text });
+    // a refusal: the sentence in English (`text`), and for a page in another language the sentence with {0}
+    // where a value goes (`say`) and the values (`args`): the page's own table translates it (src/i18n.ts)
+    const err = (code, say, ...args) => sendObj({ t: 'error', code, text: say.replace(/\{(\d)\}/g, (m, i) => String(args[+i] ?? m)), say, args });
     const toRoom = (m, butMe = false) => { for (const x of me.room.members.values()) if (!butMe || x !== me) x.send(m); };
 
     function enter(room, player, team) {
@@ -130,10 +140,10 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
         } else {
           const r = rooms.get(String(m.id ?? ''));
           if (!r) return err('gone', 'That room is not there any more.');
-          if (r.password && r.password !== password) return err('password', password ? 'That is not the room\'s password.' : 'This room needs a password.');
+          if (r.password && r.password !== password) return password ? err('password', 'That is not the room\'s password.') : err('password', 'This room needs a password.');
           if (r.playing) return err('playing', 'A match is being played in that room. Try again when it is over.');
           if (r.members.size >= r.max) return err('full', 'That room is full.');
-          if ([...r.members.values()].some(x => x.name.toLowerCase() === player.toLowerCase())) return err('name', `Somebody in that room is called ${player} already: take another name.`);
+          if ([...r.members.values()].some(x => x.name.toLowerCase() === player.toLowerCase())) return err('name', 'Somebody in that room is called {0} already: take another name.', player);
           enter(r, player, m.team);
           log(`room ${r.id} "${r.name}": ${player} joined (${r.members.size} in it)`);
           toRoom({ t: 'members', members: membersOf(r), host: r.host, came: me.id }, true);
@@ -174,7 +184,7 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
         if (m.t === 'start') {
           // a match starts only when everybody who joined has said they are ready (its later rounds just go on)
           const waiting = room.playing ? [] : [...room.members.values()].filter(x => x.id !== room.host && !x.ready);
-          if (waiting.length) return err('ready', `${waiting.map(x => x.name).join(', ')} ${waiting.length > 1 ? 'are' : 'is'} not ready yet.`);
+          if (waiting.length) return err('ready', waiting.length > 1 ? '{0} are not ready yet.' : '{0} is not ready yet.', waiting.map(x => x.name).join(', '));
           if (!room.playing) { room.playing = true; listChanged(); }
           log(`room ${room.id} "${room.name}": a round starts`);
           return toRoom({ t: 'start', start: m.start ?? null });

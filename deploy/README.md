@@ -53,7 +53,7 @@ rsync -a --info=progress2 "/path/to/Worms 2/" root@<server>:/srv/worms2/game-src
 
 The whole install can be sent as it is: the site will not serve it. The build makes a clean copy of it in
 `/srv/worms2/game` (only what the game and the page read: its pictures, sounds, voices, terrain themes, the
-ready-made terrains, the schemes, the music; none of the install's other programs and none of its owner's own
+ready-made terrains, the schemes, the music, W2-Plus's language files; none of the install's other programs and none of its owner's own
 files: the last match's `game.dat`, saves, teams), and that copy is what the site serves.
 
 ## Building, on the server

@@ -3,6 +3,7 @@
 // (The original front end does this between the rounds.)  A pure module: web-w2/test/session.test.mjs.
 import type { Match } from './gamedat';
 import type { RoundStats } from './stats';
+import { tx } from './i18n';
 
 export interface Session {
   names: string[];
@@ -26,22 +27,22 @@ export interface Outcome {
 
 /** counts a round that has ended: `r` is what the game wrote, null when it wrote nothing (it was stopped) */
 export function afterRound(s: Session, r: RoundStats | null): Outcome {
-  if (!r) return { kind: 'abandoned', winner: null, text: 'The round was stopped before it ended.' };
-  if (r.teamsAlive > 1) return { kind: 'abandoned', winner: null, text: 'The round was not played out.' };
+  if (!r) return { kind: 'abandoned', winner: null, text: tx('The round was stopped before it ended.') };
+  if (r.teamsAlive > 1) return { kind: 'abandoned', winner: null, text: tx('The round was not played out.') };
   if (r.winner === null || r.winner >= s.wins.length) {
     s.round++;
-    return { kind: 'draw', winner: null, text: 'Nobody is left standing: the round is a draw.' };
+    return { kind: 'draw', winner: null, text: tx('Nobody is left standing: the round is a draw.') };
   }
-  const w = r.winner, name = s.names[w] || `Team ${w + 1}`;
+  const w = r.winner, name = s.names[w] || tx('Team {0}', w + 1);
   s.wins[w]++;
   if (s.wins[w] >= s.roundsToWin)
-    return { kind: 'match', winner: w, text: s.roundsToWin > 1 ? `${name} wins the match.` : `${name} wins.` };
+    return { kind: 'match', winner: w, text: s.roundsToWin > 1 ? tx('{0} wins the match.', name) : tx('{0} wins.', name) };
   s.round++;
-  return { kind: 'round', winner: w, text: `${name} wins the round.` };
+  return { kind: 'round', winner: w, text: tx('{0} wins the round.', name) };
 }
 
 /** "Alfa 1 : 0 Beta" for two teams, "Alfa 1, Beta 0, Gama 2" for more */
 export function score(s: Session): string {
-  const n = (i: number) => s.names[i] || `Team ${i + 1}`;
+  const n = (i: number) => s.names[i] || tx('Team {0}', i + 1);
   return s.wins.length === 2 ? `${n(0)} ${s.wins[0]} : ${s.wins[1]} ${n(1)}` : s.wins.map((w, i) => `${n(i)} ${w}`).join(', ');
 }

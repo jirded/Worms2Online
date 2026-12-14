@@ -123,7 +123,8 @@ void w2_fastcpu_report(void);
 uint32_t w2_dplay_create(uint32_t pp);          /* dplay.c */
 uint32_t w2_dplay_lobby_create(uint32_t pp);
 void w2_dplay_report(void);
-void w2_report(void){ w2_dd_report(); w2_dplay_report(); w2_fastcpu_report(); }
+void w2_lang_report(void);
+void w2_report(void){ w2_dd_report(); w2_dplay_report(); w2_fastcpu_report(); w2_lang_report(); }
 
 /* ---- GDI on a DirectDraw surface (IDirectDrawSurface::GetDC).  The device
  * context is a number that names the surface; the drawing calls are not

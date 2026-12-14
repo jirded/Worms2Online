@@ -31,6 +31,13 @@ menu of its own and writes the files the game reads.
   the rest and starts the match when everyone has pressed **Ready**.
 - The match itself is the game's own network play, carried between the browsers by the server's relay.
 
+**Languages**
+
+- The page is in English and Czech: it follows the browser, and the choice is at the top of the page
+  (`web-w2/src/lang/`: a language is one table from the English sentences).
+- With the page in Czech the game itself speaks Czech too, when the game folder has W2-Plus's language file
+  for it (`cs.dw2lang`), and names can have Czech letters when the folder's font has them.
+
 **Not there yet:** new random terrain; accounts and moderation.
 
 **How far it is checked:** mostly in a headless Chrome, and mostly for the first minute of a match. A match

@@ -16,10 +16,11 @@
 // the player's name, with the voices the joiner chose.  At Play the host's page makes the round's game.dat and
 // sends it; every page then starts its game, whose DirectPlay joins a room of the relay named in the start
 // (runtime/w2/dplay.c).
-import { MAX_TEAMS, cleanName, type Match, type Team } from './gamedat';
+import { MAX_TEAMS, cleanName, nameOr, type Match, type Team } from './gamedat';
 import { defaultWorms, type Menu, type MenuState } from './menu';
 import { randomWorms } from './names';
 import type { Session } from './session';
+import { tx } from './i18n';
 
 /** a round, as the host sends it to every page of the room (its own too) */
 export interface Start {
@@ -134,40 +135,40 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   // ---- the panel: its three views, each made once (what is typed in them stays through every update)
   const text = (props: Partial<HTMLInputElement>) => el('input', { type: 'text', spellcheck: false, autocomplete: 'off', ...props });
   const button = (label: string, cls = 'small') => el('button', { type: 'button', className: cls, textContent: label });
-  const title = el('h2', { textContent: 'online game' }), noteBox = el('p', { className: 'note' });
+  const title = el('h2', { textContent: tx('Online game') }), noteBox = el('p', { className: 'note' });
   // the list
-  const nameInput = text({ maxLength: 16, placeholder: 'Your name', ariaLabel: 'Your name', value: localStorage.getItem(NAME_KEY) ?? '' });
+  const nameInput = text({ maxLength: 16, placeholder: tx('Your name'), ariaLabel: tx('Your name'), value: localStorage.getItem(NAME_KEY) ?? '' });
   const listBox = el('div', { className: 'roomlist' });
-  const joinPass = text({ maxLength: 64, placeholder: 'Password', ariaLabel: 'The room\'s password' });
-  const passLabel = el('span'), passCancel = button('Not now');
-  const passForm = el('form', { className: 'oform opass' }, passLabel, joinPass, el('button', { type: 'submit', className: 'small', textContent: 'Join' }), passCancel);
-  const newBtn = button('Make a new room', 'small strong newroom');
-  const listView = el('div', {}, el('div', { className: 'ohead' }, el('label', { className: 'field oname' }, el('span', { textContent: 'Your name' }), nameInput), newBtn), listBox, passForm);
+  const joinPass = text({ maxLength: 64, placeholder: tx('Password'), ariaLabel: tx('The room\'s password') });
+  const passLabel = el('span'), passCancel = button(tx('Not now'));
+  const passForm = el('form', { className: 'oform opass' }, passLabel, joinPass, el('button', { type: 'submit', className: 'small', textContent: tx('Join') }), passCancel);
+  const newBtn = button(tx('Make a new room'), 'small strong newroom');
+  const listView = el('div', {}, el('div', { className: 'ohead' }, el('label', { className: 'field oname' }, el('span', { textContent: tx('Your name') }), nameInput), newBtn), listBox, passForm);
   // the new room
-  const roomName = text({ maxLength: 40, placeholder: 'The room\'s name', ariaLabel: 'The room\'s name' });
-  const roomPass = text({ maxLength: 64, placeholder: 'None: a public room', ariaLabel: 'The room\'s password, for a private room' });
-  const roomSize = el('select', { ariaLabel: 'How many players the room holds' });
+  const roomName = text({ maxLength: 40, placeholder: tx('The room\'s name'), ariaLabel: tx('The room\'s name') });
+  const roomPass = text({ maxLength: 64, placeholder: tx('None: a public room'), ariaLabel: tx('The room\'s password, for a private room') });
+  const roomSize = el('select', { ariaLabel: tx('How many players the room holds') });
   for (let n = 2; n <= MAX_TEAMS; n++) roomSize.append(el('option', { value: String(n), textContent: String(n), selected: n === within(loadOnline().players, 2, MAX_TEAMS, MAX_TEAMS) }));
-  const makeBtn = el('button', { type: 'submit', className: 'small strong', textContent: 'Make the room' }), backBtn = button('Back to the rooms');
+  const makeBtn = el('button', { type: 'submit', className: 'small strong', textContent: tx('Make the room') }), backBtn = button(tx('Back to the rooms'));
   const field = (label: string, control: HTMLElement) => el('label', { className: 'field' }, el('span', { textContent: label }), control);
   const makeForm = el('form', { className: 'omake' },
-    el('div', { className: 'fields' }, field('Name', roomName), field('Password (a private room)', roomPass), field('Players', roomSize)),
-    el('p', { className: 'note', textContent: 'The match of the room is below: your team, the worms, the terrain, the rules and weapons. Whoever joins plays it as you set it; you can still change it in the room until you press Play.' }),
+    el('div', { className: 'fields' }, field(tx('Name'), roomName), field(tx('Password (a private room)'), roomPass), field(tx('Players'), roomSize)),
+    el('p', { className: 'note', textContent: tx('The match of the room is below: your team, the worms, the terrain, the rules and weapons. Whoever joins plays it as you set it; you can still change it in the room until you press Play.') }),
     el('div', { className: 'obuttons' }, makeBtn, backBtn));
   // a room
   const memberBox = el('ul', { className: 'chips members' }), chatBox = el('div', { className: 'chat' });
   chatBox.setAttribute('role', 'log');
-  const chatInput = text({ maxLength: 300, placeholder: 'Say something to the room', ariaLabel: 'Message to the room' });
-  const chatForm = el('form', { className: 'chatform' }, chatInput, el('button', { type: 'submit', className: 'small', textContent: 'Send' }));
-  const inviteBtn = button('Copy the invitation'), leaveBtn = button('Leave the room');
-  const voiceSelect = el('select', { ariaLabel: 'Your team\'s voices' }), voiceHear = button('▶');
-  voiceHear.title = 'Hear these voices';
+  const chatInput = text({ maxLength: 300, placeholder: tx('Say something to the room'), ariaLabel: tx('Message to the room') });
+  const chatForm = el('form', { className: 'chatform' }, chatInput, el('button', { type: 'submit', className: 'small', textContent: tx('Send') }));
+  const inviteBtn = button(tx('Copy the invitation')), leaveBtn = button(tx('Leave the room'));
+  const voiceSelect = el('select', { ariaLabel: tx('Your team\'s voices') }), voiceHear = button('▶');
+  voiceHear.title = tx('Hear these voices');
   // what a joiner sets: their own team's voices and worms' names, nothing else
-  const wormInputs = Array.from({ length: 8 }, (_, i) => text({ maxLength: 17, placeholder: `Worm ${i + 1}`, ariaLabel: `Your worm ${i + 1}` }));
-  const wormDice = button('Random names');
+  const wormInputs = Array.from({ length: 8 }, (_, i) => text({ maxLength: 17, placeholder: nameOr(tx('Worm {0}', i + 1), `Worm ${i + 1}`), ariaLabel: tx('Your worm {0}', i + 1) }));
+  const wormDice = button(tx('Random names'));
   const voiceBox = el('div', { className: 'omine' },
-    el('div', { className: 'ovoice' }, el('label', { className: 'field' }, el('span', { textContent: 'Your team\'s voices' }), voiceSelect), voiceHear),
-    el('div', { className: 'field' }, el('span', { textContent: 'Your worms\' names' }), el('div', { className: 'worms' }, ...wormInputs), el('p', { className: 'dice' }, wormDice)));
+    el('div', { className: 'ovoice' }, el('label', { className: 'field' }, el('span', { textContent: tx('Your team\'s voices') }), voiceSelect), voiceHear),
+    el('div', { className: 'field' }, el('span', { textContent: tx('Your worms\' names') }), el('div', { className: 'worms' }, ...wormInputs), el('p', { className: 'dice' }, wormDice)));
   const roomView = el('div', {}, el('div', { className: 'ohead' }, memberBox, el('span', { className: 'obuttons' }, inviteBtn, leaveBtn)), chatBox, chatForm, voiceBox);
   root.replaceChildren(title, listView, makeForm, roomView, noteBox);
 
@@ -175,7 +176,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   function needName(): boolean {
     if (player()) return false;
     if (shown === 'new') show('rooms');
-    say('Say your name first: the others see it, and the game tells the players apart by it.', true);
+    say(tx('Say your name first: the others see it, and the game tells the players apart by it.'), true);
     nameInput.focus();
     return true;
   }
@@ -193,7 +194,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     pendingPassword = roomPass.value; made = true;
     keepOnline({ players: +roomSize.value });
     const own = menu.state().match.teams[0];
-    send({ t: 'create', name: roomName.value || `${player()}'s room`, player: player(), password: roomPass.value, max: +roomSize.value,
+    send({ t: 'create', name: roomName.value || tx('{0}\'s room', player()), player: player(), password: roomPass.value, max: +roomSize.value,
            team: own ? { name: own.name, worms: own.worms, speech: own.speech ?? '' } : null, state: shared() });
   });
   passForm.addEventListener('submit', e => { e.preventDefault(); if (asking) join(asking, joinPass.value); });
@@ -229,11 +230,11 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     if (!room) return;
     const url = invitation();
     void navigator.clipboard.writeText(url).then(
-      () => say(room?.password ? 'The invitation is copied. It carries the room\'s password: whoever has the link gets in.' : 'The invitation is copied: send the link to whoever is to join.'),
-      () => say(`Copy this link: ${url}`));
+      () => say(room?.password ? tx('The invitation is copied. It carries the room\'s password: whoever has the link gets in.') : tx('The invitation is copied: send the link to whoever is to join.')),
+      () => say(tx('Copy this link: {0}', url)));
   });
   function voiceOptions() {
-    const mine = voicePref(), all: [string, string][] = [['', 'Default'], ...banks.map(b => [b, b] as [string, string])];
+    const mine = voicePref(), all: [string, string][] = [['', tx('Default')], ...banks.map(b => [b, b] as [string, string])];
     if (mine && !banks.includes(mine)) all.push([mine, mine]);
     voiceSelect.replaceChildren(...all.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === mine })));
     voiceHear.disabled = !hearBank;
@@ -243,16 +244,16 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     const v: OnlineView = room ? 'room' : shown;
     root.hidden = v === 'off';
     listView.hidden = v !== 'rooms'; makeForm.hidden = v !== 'new'; roomView.hidden = v !== 'room';
-    title.textContent = room ? `room: ${room.name} (${members.length} of ${room.max}, ${room.locked ? 'private' : 'public'})` : v === 'new' ? 'a new room' : 'online game: the rooms';
-    noteBox.textContent = note || (room ? (isHost() ? 'You are the host: the room\'s match below is yours to set up, and Play starts it for everyone.'
-                                                    : 'The host sets up the room\'s match and starts it. Yours to set are your team\'s voices and your worms\' names.')
-      : v === 'rooms' && link === 'none' ? 'This server has no online play.' : '');
+    title.textContent = room ? tx('room: {0} ({1} of {2}, {3})', room.name, members.length, room.max, room.locked ? tx('private') : tx('public')) : v === 'new' ? tx('a new room') : tx('online game: the rooms');
+    noteBox.textContent = note || (room ? (isHost() ? tx('You are the host: the room\'s match below is yours to set up, and Play starts it for everyone.')
+                                                    : tx('The host sets up the room\'s match and starts it. Yours to set are your team\'s voices and your worms\' names.'))
+      : v === 'rooms' && link === 'none' ? tx('This server has no online play.') : '');
     noteBox.classList.toggle('bad', !!note && noteBad);
     noteBox.hidden = !noteBox.textContent;
     if (room) {
       memberBox.replaceChildren(...members.map(m => el('li', { className: m.id === host || m.ready ? 'isready' : 'notready' }, m.name,
-        ...(m.id === you ? [el('small', { textContent: 'you' })] : []),
-        el('small', { className: 'state', textContent: m.id === host ? 'host' : m.ready ? 'ready' : 'not ready' }))));
+        ...(m.id === you ? [el('small', { textContent: tx('you') })] : []),
+        el('small', { className: 'state', textContent: m.id === host ? tx('host') : m.ready ? tx('ready') : tx('not ready') }))));
       chatBox.replaceChildren(...chat.map(c => el('p', { className: c.name ? '' : 'sys' }, ...(c.name ? [el('b', { textContent: c.name }), ' '] : []), c.text)));
       chatBox.scrollTop = chatBox.scrollHeight;
       voiceBox.hidden = isHost();                         // the host's own team is in the match below
@@ -260,18 +261,18 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     }
     makeBtn.disabled = newBtn.disabled = link !== 'open';
     passForm.hidden = !asking;
-    if (asking) passLabel.textContent = `${asking.name} is private. Its password:`;
-    if (!rooms.length) { listBox.replaceChildren(el('p', { className: 'none', textContent: link === 'open' ? 'No rooms yet. Make the first one.' : link === 'none' ? 'No list: this server has no online play.' : 'Looking for rooms…' })); return; }
-    const head = el('tr', {}, ...['Room', 'Made by', 'Players', '', 'Terrain', ''].map(t => el('th', { textContent: t })));
+    if (asking) passLabel.textContent = tx('{0} is private. Its password:', asking.name);
+    if (!rooms.length) { listBox.replaceChildren(el('p', { className: 'none', textContent: link === 'open' ? tx('No rooms yet. Make the first one.') : link === 'none' ? tx('No list: this server has no online play.') : tx('Looking for rooms…') })); return; }
+    const head = el('tr', {}, ...[tx('Room'), tx('Made by'), tx('Players'), '', tx('Terrain'), ''].map(h => el('th', { textContent: h })));
     listBox.replaceChildren(el('table', { className: 'rooms' }, el('thead', {}, head), el('tbody', {}, ...rooms.map(r => {
-      const joinBtn = el('button', { type: 'button', className: 'small', textContent: r.playing ? 'Playing' : r.players >= r.max ? 'Full' : 'Join', disabled: r.playing || r.players >= r.max });
+      const joinBtn = el('button', { type: 'button', className: 'small', textContent: r.playing ? tx('Playing') : r.players >= r.max ? tx('Full##room') : tx('Join'), disabled: r.playing || r.players >= r.max });
       joinBtn.addEventListener('click', () => join(r));
-      const look = button('Look');
-      look.title = 'Show this terrain';
+      const look = button(tx('Look'));
+      look.title = tx('Show this terrain');
       look.addEventListener('click', () => h.preview(r.level));
       return el('tr', {}, el('td', { className: 'roomname', textContent: r.name }), el('td', { textContent: r.host }),
-                el('td', { className: 'roomcount', textContent: `${r.players} of ${r.max}` }),
-                el('td', { className: r.locked ? 'roomtag private' : 'roomtag', textContent: r.locked ? 'private' : 'public' }),
+                el('td', { className: 'roomcount', textContent: tx('{0} of {1}', r.players, r.max) }),
+                el('td', { className: r.locked ? 'roomtag private' : 'roomtag', textContent: r.locked ? tx('private') : tx('public') }),
                 el('td', { className: 'roomland' }, el('span', { textContent: h.terrainName(r.level) }), look), el('td', {}, joinBtn));
     }))));
   }
@@ -280,8 +281,8 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   const shared = (): Shared => { const s = menu.state(); return { match: s.match, level: s.level, rules: s.rules, weapons: s.weapons }; };
   /** how the menu is to show itself */
   const view = () => menu.setRoom(
-    room ? { players: members.map(m => ({ id: m.id, name: m.name })), me: you, host: isHost(), title: 'the room\'s match' }
-    : shown !== 'off' ? { players: [{ id: DRAFT, name: player() || 'You' }], me: DRAFT, host: true, title: 'the match of the room', draft: true }
+    room ? { players: members.map(m => ({ id: m.id, name: m.name })), me: you, host: isHost(), title: tx('the room\'s match') }
+    : shown !== 'off' ? { players: [{ id: DRAFT, name: player() || tx('You') }], me: DRAFT, host: true, title: tx('the match of the room'), draft: true }
     : null);
   /** The menu outside a room: what is kept for online play (the first time: the numbers, terrain and scheme of
    *  the local game's match, and the first team a person plays there), with one's own team alone. */
@@ -297,7 +298,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     // one's own team: under one's name, with the worms' names and the voices kept for online play
     const first = m.teams.find(t => t.control === 'human') ?? m.teams[0];
     const worms = k.team && Array.isArray(k.team.worms) ? k.team.worms : first.worms;
-    m.teams = [{ name: player() || 'You', control: 'human', player: DRAFT, worms: worms.slice(0, 8).map(String), speech: typeof k.speech === 'string' || k.team ? voicePref() : first.speech ?? '' }];
+    m.teams = [{ name: player() || tx('You'), control: 'human', player: DRAFT, worms: worms.slice(0, 8).map(String), speech: typeof k.speech === 'string' || k.team ? voicePref() : first.speech ?? '' }];
     view();
     menu.set(st);
   }
@@ -340,7 +341,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     menu.set({ ...menu.state(), match: s.match, level: s.level, rules: s.rules, weapons: s.weapons });
     // a worm one has not named: what the host's match calls it
     const mine = s.match.teams.find(t => t.player === you);
-    wormInputs.forEach((inp, i) => { inp.placeholder = mine?.worms[i] || `Worm ${i + 1}`; });
+    wormInputs.forEach((inp, i) => { inp.placeholder = mine?.worms[i] || nameOr(tx('Worm {0}', i + 1), `Worm ${i + 1}`); });
   }
   /** out of the room: back to the list */
   function left(why: string) {
@@ -362,7 +363,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     else draft();                                         // the name may have been said since: one's team has it
     note = '';
     render(); h.onChange();
-    if (v === 'new') { if (!roomName.value) roomName.value = `${player()}'s room`; roomName.focus(); roomName.select(); }
+    if (v === 'new') { if (!roomName.value) roomName.value = tx('{0}\'s room', player()); roomName.focus(); roomName.select(); }
     return true;
   }
 
@@ -371,8 +372,8 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     case 'rooms': rooms = m.rooms ?? []; if (asking && !rooms.some(r => r.id === asking!.id)) asking = null;
       if (invited && !inviteTried && !room && shown !== 'off') {   // came by an invitation: that room, once the name is there
         const r = rooms.find(r => r.id === invited);
-        if (!r) { inviteTried = true; say('The room you were invited to is not there any more.', true); }
-        else if (!player()) { note = `You are invited to ${r.name}: say your name and press Enter.`; noteBad = false; nameInput.focus(); }
+        if (!r) { inviteTried = true; say(tx('The room you were invited to is not there any more.'), true); }
+        else if (!player()) { note = tx('You are invited to {0}: say your name and press Enter.', r.name); noteBad = false; nameInput.focus(); }
         else { inviteTried = true; join(r, invitePassword); }
       }
       render(); break;
@@ -392,9 +393,9 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
       const came = members.length && m.came ? (m.members as Member[]).find(x => x.id === m.came) : null, went = members.find(x => x.id === m.went);
       const wasHost = isHost();
       members = m.members ?? []; host = m.host;
-      if (came) chat.push({ name: '', text: `${came.name} came in.` });
-      if (went) chat.push({ name: '', text: `${went.name} left.` });
-      if (isHost() && !wasHost) { chat.push({ name: '', text: 'You are the host now.' }); log('[online] this page is the room\'s host now'); }
+      if (came) chat.push({ name: '', text: tx('{0} came in.', came.name) });
+      if (went) chat.push({ name: '', text: tx('{0} left.', went.name) });
+      if (isHost() && !wasHost) { chat.push({ name: '', text: tx('You are the host now.') }); log('[online] this page is the room\'s host now'); }
       view();
       if (isHost()) syncTeams();
       render(); h.onChange(); break;
@@ -406,7 +407,8 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     case 'error':
       if (m.code === 'password' && !asking) asking = rooms.find(r => r.id === invited) ?? null;
       if (shown === 'new' && m.code === 'name') show('rooms');
-      say(String(m.text ?? 'That did not work.'), true);
+      // the lobby's sentence in the page's language: its English and its values come with it
+      say(typeof m.say === 'string' ? tx(m.say, ...(Array.isArray(m.args) ? m.args : [])) : String(m.text ?? tx('That did not work.')), true);
       if (m.code === 'name') nameInput.focus(); else if (m.code === 'password') joinPass.focus();
       break;
     }
@@ -421,7 +423,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     sock.onclose = () => {
       if (ws !== sock) return;
       ws = null; rooms = [];
-      left('The connection to the room was lost.');
+      left(tx('The connection to the room was lost.'));
       // a server without a lobby refuses at once: say so and look again only now and then
       link = opened ? 'connecting' : 'none';
       render();
@@ -441,14 +443,14 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     players: () => [...members].sort((a, b) => (a.id === host ? -1 : b.id === host ? 1 : a.id - b.id)).map(m => ({ id: m.id, name: m.name })),
     gameRoom: () => `w2-${room?.id ?? ''}-${[...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, '0')).join('')}`,
     problem() {
-      if (!room) return shown === 'off' ? null : link === 'none' ? 'This server has no online play.' : 'Make a room, or join one.';
-      if (!isHost()) return members.find(m => m.id === you)?.ready ? 'You are ready. The host starts the match.' : 'Press Ready when you are: the host can start only when everybody is.';
-      if (members.length < 2) return 'Nobody else is in the room yet: copy the invitation and send it, or wait for somebody from the list.';
+      if (!room) return shown === 'off' ? null : link === 'none' ? tx('This server has no online play.') : tx('Make a room, or join one.');
+      if (!isHost()) return members.find(m => m.id === you)?.ready ? tx('You are ready. The host starts the match.') : tx('Press Ready when you are: the host can start only when everybody is.');
+      if (members.length < 2) return tx('Nobody else is in the room yet: copy the invitation and send it, or wait for somebody from the list.');
       const teams = menu.state().match.teams;
       const without = members.find(m => !teams.some(t => t.control === 'human' && t.player === m.id));
-      if (without) return `${without.name} has no team: give them one of the teams.`;
+      if (without) return tx('{0} has no team: give them one of the teams.', without.name);
       const waiting = playing ? [] : members.filter(m => m.id !== host && !m.ready).map(m => m.name);
-      return waiting.length ? `Waiting for ${waiting.join(', ')} to be ready.` : null;
+      return waiting.length ? tx('Waiting for {0} to be ready.', waiting.join(', ')) : null;
     },
     menuChanged,
     setVoices(b, hear) { banks = b; hearBank = hear; voiceOptions(); },

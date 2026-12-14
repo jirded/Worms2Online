@@ -63,7 +63,8 @@ test('names: needed, and no two alike in a room (the game tells its players apar
   assert.equal(b.last('error').code, 'name');
   b.say({ t: 'join', id: 'nowhere', player: 'Bob' });
   assert.equal(b.last('error').code, 'gone');
-  assert.equal(cleanPlayer('  Žluťoučký kůň\u0001 a jeho dlouhé jméno  '), 'luouký k a jeho');   // code page 1252, 16 characters
+  assert.equal(cleanPlayer('  Žluťoučký kůň\u0001 a jeho dlouhé jméno  '), 'Žluťoučký kůň a');   // Latin-1 and central Europe's letters, 16 characters
+  assert.equal(cleanPlayer('Иван 😀 Ivan'), 'Ivan');                // what no font of the game has
 });
 
 test('only the host sets the match up and starts it; a newcomer gets the match as it is', () => {

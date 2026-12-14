@@ -2,6 +2,7 @@
 // its full size in a dialog when it is clicked.  The picture is the terrain file's own (land.ts reads it) over
 // the page's night sky.
 import { landRgba, parseLand } from './land';
+import { tx } from './i18n';
 
 export interface TerrainView {
   /** shows the terrain of this file of the game folder (null: the folder has none), named so beneath it */
@@ -30,7 +31,7 @@ export function mountTerrain(load: (path: string) => Promise<Uint8Array>, log: (
     g.imageSmoothingQuality = 'high';
     g.drawImage(pic, 0, 0, c.width, c.height);
   }
-  let heading = 'terrain';
+  let heading = tx('terrain');
   function set(p: HTMLCanvasElement | null, text: string, head: string) {
     picture = p; heading = head;
     note.textContent = text;
@@ -59,19 +60,19 @@ export function mountTerrain(load: (path: string) => Promise<Uint8Array>, log: (
     show(path, name) {
       if (path === shown) return;
       shown = path;
-      if (!path) { set(null, 'Your game folder has no Data/land.dat: choose a terrain in the menu.', 'terrain'); return; }
-      note.textContent = 'Loading…';
+      if (!path) { set(null, tx('Your game folder has no Data/land.dat: choose a terrain in the menu.'), tx('terrain')); return; }
+      note.textContent = tx('Loading…');
       void pictureOf(path).then(p => {
         if (shown !== path) return;                        // another one was chosen meanwhile
-        set(p.c, p.cavern ? `${name} (a cavern)` : name, name);
+        set(p.c, p.cavern ? tx('{0} (a cavern)', name) : name, name);
       }).catch(e => {
         if (shown !== path) return;
         log(`[page] the terrain's picture: ${e}`);
-        set(null, `This terrain cannot be shown: ${e instanceof Error ? e.message : e}`, 'terrain');
+        set(null, tx('This terrain cannot be shown: {0}', e instanceof Error ? e.message : e), tx('terrain'));
       });
     },
     preview(path, name) {
-      void pictureOf(path).then(p => large_(p.c, p.cavern ? `${name} (a cavern)` : name), e => log(`[page] the terrain's picture: ${e}`));
+      void pictureOf(path).then(p => large_(p.c, p.cavern ? tx('{0} (a cavern)', name) : name), e => log(`[page] the terrain's picture: ${e}`));
     },
   };
 }

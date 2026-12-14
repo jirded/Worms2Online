@@ -9,12 +9,13 @@ import { applyScheme, parseOpt, parseWep, timesOf } from './scheme';
 import { parseStats, type RoundStats } from './stats';
 import { optionsIni, resolutionIni, sizesOf, type DisplayState } from './display';
 import { viewportPixels, type Level, type MenuState } from './menu';
+import { tn, tx } from './i18n';
 
 export interface Manifest { files: ({ p: string; s: number; m: number } | { p: string; d: 1 })[] }
 
 export async function fetchManifest(): Promise<Manifest> {
   const r = await fetch('/data-manifest');
-  if (!r.ok) throw new Error(`the server did not list the game folder (${r.status})`);
+  if (!r.ok) throw new Error(tx('The server did not list the game folder ({0}).', r.status));
   return await r.json() as Manifest;
 }
 /** a file of the game folder by its path, whatever case the folder writes it in */
@@ -46,6 +47,22 @@ export function voiceFilesOf(m: Manifest): Map<string, string[]> {
   }
   return out;
 }
+/** The game folder's own language, when W2-Plus set it up for one: language.txt holds its code ("cs") and
+ *  <code>.dw2lang the game's sentences in it (runtime/w2/w2_lang.c reads that file), whose head names the code
+ *  page of its letters.  A folder so set up has a font with that code page's letters, which is what a name can
+ *  be written in (gamedat.ts setNameCodePage).  null: the game as Team17 made it. */
+export async function folderLanguage(m: Manifest): Promise<{ code: string; codePage: number } | null> {
+  const txt = findFile(m, 'language.txt');
+  if (!txt) return null;
+  const code = String.fromCharCode(...(await fileOf(txt)).subarray(0, 16)).trim();
+  const file = /^[A-Za-z][A-Za-z0-9_-]{1,15}$/.test(code) ? languageFile(m, code) : null;
+  if (!file) return null;
+  const d = await fileOf(file);
+  if (d.length < 19 || String.fromCharCode(...d.subarray(0, 7)) !== 'DW2Lang') return null;
+  return { code, codePage: (d[11] | d[12] << 8 | d[13] << 16 | d[14] << 24) >>> 0 };
+}
+/** the game folder's file of the game's sentences in a language, or null */
+export const languageFile = (m: Manifest, code: string) => findFile(m, `${code}.dw2lang`);
 /** where the server has a file of the game folder */
 export const dataUrl = (path: string) => '/data/' + path.split('/').map(encodeURIComponent).join('/');
 /** whether the game folder has a game.dat of its own to take the weapons and rules from */
@@ -59,7 +76,7 @@ export function levelsOf(m: Manifest): Level[] {
   for (const f of m.files) {
     if ('d' in f || f.s < 1_000_000) continue;
     const mm = /^levels\/import\/(?:(.+)\/)?([^/]+)\.dat$/i.exec(f.p);
-    if (mm) out.push({ path: f.p, group: mm[1] ?? 'Other', name: mm[2] });
+    if (mm) out.push({ path: f.p, group: mm[1] ?? tn('Other'), name: mm[2] });
   }
   return out.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
@@ -103,7 +120,7 @@ export async function readRound(log: (s: string) => void): Promise<RoundStats | 
  *  nothing, when it has none), then the match.  Throws with a sentence for the player when it cannot. */
 export async function buildGame(m: Manifest, s: MenuState, wins: number[], seed: number): Promise<Uint8Array> {
   const tpl = findFile(m, 'data/game.dat');
-  if (!tpl && !(s.rules && s.weapons)) throw new Error('Your game folder has no rules or no weapons to play with (Options/*.opt, Weapons/*.wep), and no Data/game.dat to take them from.');
+  if (!tpl && !(s.rules && s.weapons)) throw new Error(tx('Your game folder has no rules or no weapons to play with (Options/*.opt, Weapons/*.wep), and no Data/game.dat to take them from.'));
   const stock = tpl ? toStock(await fileOf(tpl)) : blankGame();
   applyScheme(stock, s.rules ? parseOpt(await fileOf(s.rules)) : null, s.weapons ? parseWep(await fileOf(s.weapons)) : null);
   return writeMatch(stock, s.match, seed, undefined, wins, s.display.background);
@@ -116,7 +133,7 @@ export async function writeRound(game: Uint8Array, level: string, display: Displ
   await removeSave('data/stats.dat');                    // the last round's: this round writes its own
   if (level) {
     const land = await fileOf(level);
-    if (!(land[0] === 0x4c && land[1] === 0x4e && land[2] === 0x44 && land[3] === 0x1a)) throw new Error(`${level} is not a terrain file.`);
+    if (!(land[0] === 0x4c && land[1] === 0x4e && land[2] === 0x44 && land[3] === 0x1a)) throw new Error(tx('{0} is not a terrain file.', level));
     await writeSave('data/land.dat', land);
   } else await removeSave('data/land.dat');
   // the picture: the modules' settings (the save folder's files are read before the game folder's)

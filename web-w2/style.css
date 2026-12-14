@@ -36,6 +36,17 @@ h2::first-letter { text-transform: uppercase; }
 #sky { padding: 44px 0 30px; }
 h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; font-weight: 800; letter-spacing: -0.01em; }
 .sub { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+/* The page's sentences are put into its language by the script (src/i18n.ts): nothing is shown before, so that
+   no other language flashes by. */
+html:not([data-lang]) body { visibility: hidden; }
+/* the choice of language, at the title's right */
+#sky .col { position: relative; }
+#lang { position: absolute; right: 24px; top: 4px; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 999px; }
+#lang button { padding: 4px 12px; font-size: 13px; font-weight: 600; color: var(--dim); background: transparent; border: 0; border-radius: 999px; }
+#lang button:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--text); }
+#lang button[aria-pressed="true"] { color: var(--night); background: var(--text); }
+#lang button:disabled:not([aria-pressed="true"]) { opacity: 0.45; }
+@media (max-width: 640px) { #lang { position: static; width: max-content; margin-bottom: 14px; } }
 
 /* ---- the menu, in boxes like the game's labels; beside it what starts the game */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }

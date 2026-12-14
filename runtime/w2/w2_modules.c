@@ -81,6 +81,7 @@ static void fast_cpu(void){
 }
 
 void w2_load_modules(CPU *c){
+    { void w2_language_load(void); w2_language_load(); }     /* W2_LANG: the game's sentences in another language (w2_lang.c) */
     big_draw_list();
     red_blood();
     fast_cpu();

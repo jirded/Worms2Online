@@ -8,7 +8,8 @@
 # Taken:  worms2.exe (the game reads its own headers), wkReSolution.dll (W2-Plus's module, run with the game),
 #         Data/Filter.FTR, Data/Gfx, Data/LEVEL, Data/Water, Data/Wav (the game's pictures, terrain and water
 #         themes, sounds and voices), Data/land.dat (the terrain of "the original game's last terrain"),
-#         Levels/ (the ready-made terrains), Options/ and Weapons/ (the schemes), music/.
+#         Levels/ (the ready-made terrains), Options/ and Weapons/ (the schemes), music/, and language.txt with
+#         the *.dw2lang files (W2-Plus's: the game's sentences in another language, for a page in it).
 # Left:   Data/game.dat, session.dat, stats.dat, thumbs.dat, preview.dat (the owner's last match: team and worm
 #         names), Saves/, Teams/, the videos, the manual, frontend.exe and every other program and library, the
 #         .ini files, logs.  Without Data/game.dat the page makes its match from the schemes alone.
@@ -24,6 +25,8 @@ case "$(cd "$DST" && pwd)/" in "$ROOT"/*) echo "the copy must not be inside the 
 find_ci() { (cd "$SRC" && find . -maxdepth "$1" -iname "$2" -path "$3" | sed 's|^\./||' | head -1); }
 INC=()
 for n in worms2.exe wkReSolution.dll; do f="$(find_ci 1 "$n" '*')"; [ -n "$f" ] && INC+=("--include=/$f") || { echo "missing: $n"; exit 1; }; done
+# the folder's language, when W2-Plus set it up for one: its code, and the game's sentences in it
+while IFS= read -r f; do [ -n "$f" ] && INC+=("--include=/$f"); done < <(cd "$SRC" && find . -maxdepth 1 -type f \( -iname 'language.txt' -o -iname '*.dw2lang' \) | sed 's|^\./||')
 D="$(find_ci 1 Data '*')"; [ -n "$D" ] || { echo "missing: Data"; exit 1; }
 INC+=("--include=/$D/")
 for n in Filter.FTR land.dat; do f="$(cd "$SRC/$D" && find . -maxdepth 1 -iname "$n" | sed 's|^\./||' | head -1)"; [ -n "$f" ] && INC+=("--include=/$D/$f") || { echo "missing: $D/$n"; exit 1; }; done

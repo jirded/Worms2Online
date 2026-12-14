@@ -123,6 +123,26 @@ test('names are cut to 17 characters of code page 1252', () => {
   assert.equal(g.readMatch(g.writeMatch(fake(g.SIZE), m, 1)).teams[0].name, 'x'.repeat(17));
 });
 
+test('a game folder set up for Czech: names in code page 1250, a letter a byte', () => {
+  assert.equal(g.setNameCodePage(1250), true);
+  try {
+    assert.equal(g.cleanName('Žluťoučký kůň'), 'Žluťoučký kůň');
+    assert.equal(g.cleanName('Jiří'), 'Jiří');
+    assert.equal(g.cleanName('Señor è'), 'Seor ');                    // not this code page's letters
+    assert.equal(g.cleanName('Z\u030Clut\u030Couc\u030Cky\u0301'), 'Žluťoučký');   // letters typed as a letter and its mark
+    assert.equal(g.nameOr('Červ 1', 'Worm 1'), 'Červ 1');
+    const m = match(); m.teams[0].name = 'Červi'; m.teams[0].worms = ['Šťouchal', 'ěščřžýáíé'];
+    const d = g.writeMatch(fake(g.SIZE), m, 1), t = 0x468;
+    const name = [...d.subarray(t, t + 0x108)].findIndex((_, i, a) => a[i] === 0xc8 && a[i + 1] === 0x65 && a[i + 2] === 0x72 && a[i + 3] === 0x76 && a[i + 4] === 0x69 && a[i + 5] === 0);
+    assert.ok(name >= 0, 'the team record holds c8 65 72 76 69: "Červi" in code page 1250');
+    const back = g.readMatch(d).teams[0];
+    assert.equal(back.name, 'Červi');
+    assert.deepEqual(back.worms.slice(0, 2), ['Šťouchal', 'ěščřžýáíé']);
+  } finally { g.setNameCodePage(1252); }
+  assert.equal(g.cleanName('Jiří'), 'Jií');                           // the game as it was made: Latin-1 again
+  assert.equal(g.nameOr('Červ 1', 'Worm 1'), 'Worm 1');
+});
+
 test('a match the menu does not allow is refused', () => {
   const bad = f => { const m = match(); f(m); return g.checkMatch(m); };
   assert.equal(g.checkMatch(match()), null);

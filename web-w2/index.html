@@ -11,13 +11,16 @@
 
 <!-- The start page is the game's scene drawn anew (style.css): a night sky with the title, the match menu in
      boxes like the game's labels, and at the foot a strip of ground (#land: src/landscape.ts draws it) over the
-     water that holds the small print. -->
+     water that holds the small print.
+     The sentences are English here and in the scripts; src/i18n.ts puts another language's in their place: the
+     text of an element marked data-t, the aria-label of one marked data-ta. -->
 <main id="start">
   <div id="stars" aria-hidden="true"></div>
   <header id="sky">
     <div class="col">
+      <div id="lang" role="group" aria-label="Language" data-ta></div>
       <h1>Worms 2 web</h1>
-      <p class="sub">Fan project. Not affiliated with or endorsed by Team17.</p>
+      <p class="sub" data-t>Fan project. Not affiliated with or endorsed by Team17.</p>
     </div>
   </header>
 
@@ -26,40 +29,40 @@
       <div class="menu">
         <!-- The page's views (main.ts sets body[data-view]; style.css shows what belongs to each): home, the first
              choice; local, a match at this computer; rooms, new, room: online play (src/online.ts). -->
-        <nav id="home" aria-label="What to play">
+        <nav id="home" aria-label="What to play" data-ta>
           <button id="go-local" type="button" class="choice">
-            <strong>Local game</strong>
-            <span>At this computer: against the computer, or taking turns with friends beside you.</span>
+            <strong data-t>Local game</strong>
+            <span data-t>At this computer: against the computer, or taking turns with friends beside you.</span>
           </button>
           <button id="go-online" type="button" class="choice">
-            <strong>Online game</strong>
-            <span>Against other people: join a room from the list, or make your own.</span>
+            <strong data-t>Online game</strong>
+            <span data-t>Against other people: join a room from the list, or make your own.</span>
           </button>
         </nav>
-        <p id="backrow"><button id="back" type="button" class="link">← Back</button></p>
+        <p id="backrow"><button id="back" type="button" class="link" data-t>← Back</button></p>
         <section id="result" aria-live="polite" hidden>
           <h2 id="result-title">round</h2>
           <p id="result-text"></p>
           <p id="result-score"></p>
           <table id="result-table">
-            <thead><tr><th>Team</th><th>Worms left</th><th>Kills</th><th>Damage done</th></tr></thead>
+            <thead><tr><th data-t>Team</th><th data-t>Worms left</th><th data-t>Kills</th><th data-t>Damage done</th></tr></thead>
             <tbody id="result-rows"></tbody>
           </table>
         </section>
-        <section id="online" class="panel" aria-label="Online play"></section>
-        <section id="match" aria-label="Match"></section>
+        <section id="online" class="panel" aria-label="Online play" data-ta></section>
+        <section id="match" aria-label="Match" data-ta></section>
       </div>
       <div class="side">
-      <aside class="fire" aria-label="Start the game">
+      <aside class="fire" aria-label="Start the game" data-ta>
         <div id="roster" aria-hidden="true"></div>
-        <button id="play" type="button">Play</button>
-        <p id="status" role="status" data-kind="idle">Loading…</p>
-        <p class="foot"><button id="end-match" type="button" class="link" hidden>End this match</button></p>
+        <button id="play" type="button" data-t>Play</button>
+        <p id="status" role="status" data-kind="idle" data-t>Loading…</p>
+        <p class="foot"><button id="end-match" type="button" class="link" hidden data-t>End this match</button></p>
       </aside>
-      <section id="terrain" class="panel" aria-label="Terrain">
-        <h2>terrain</h2>
-        <button id="terrain-open" type="button" class="tview" aria-label="Show the terrain larger" disabled><canvas id="terrain-small" width="544" height="198"></canvas></button>
-        <p id="terrain-name" class="note">Loading…</p>
+      <section id="terrain" class="panel" aria-label="Terrain" data-ta>
+        <h2 data-t>terrain</h2>
+        <button id="terrain-open" type="button" class="tview" aria-label="Show the terrain larger" data-ta disabled><canvas id="terrain-small" width="544" height="198"></canvas></button>
+        <p id="terrain-name" class="note" data-t>Loading…</p>
       </section>
       </div>
     </div>
@@ -68,14 +71,14 @@
   <canvas id="land" aria-hidden="true"></canvas>
   <footer id="water">
     <div class="col">
-      <h2>about</h2>
-      <p>Worms 2 (1997) in the browser: the PC game's own code, translated ahead of time and compiled to WebAssembly,
+      <h2 data-t>about</h2>
+      <p data-t>Worms 2 (1997) in the browser: the PC game's own code, translated ahead of time and compiled to WebAssembly,
         with its picture, sound and input reimplemented for the page.</p>
-      <p>Worms 2 is Team17's game. This is a fan project, not affiliated with or endorsed by Team17.</p>
-      <p>While playing, <kbd>Home</kbd> opens the page's bar: full screen, frame rate, quit.</p>
-      <p id="rights" hidden>Rights holders: <a id="rights-contact" href="#"></a></p>
-      <p class="support">Free to play, and it stays so. Donations only help to pay for the server.
-        <a href="https://ko-fi.com/geosup7061" target="_blank" rel="noopener noreferrer">Help with the hosting on Ko-fi</a></p>
+      <p data-t>Worms 2 is Team17's game. This is a fan project, not affiliated with or endorsed by Team17.</p>
+      <p><span data-t>While playing,</span> <kbd>Home</kbd> <span data-t>opens the page's bar: full screen, frame rate, quit.</span></p>
+      <p id="rights" hidden><span data-t>Rights holders:</span> <a id="rights-contact" href="#"></a></p>
+      <p class="support"><span data-t>Free to play, and it stays so. Donations only help to pay for the server.</span>
+        <a href="https://ko-fi.com/geosup7061" target="_blank" rel="noopener noreferrer" data-t>Help with the hosting on Ko-fi</a></p>
     </div>
   </footer>
 </main>
@@ -84,27 +87,26 @@
   <canvas id="screen" width="640" height="480" tabindex="0"></canvas>
   <div id="bar" hidden data-nfsu2-ui>
     <span id="fps">– fps</span>
-    <button id="full" type="button">Full screen</button>
-    <button id="quit" type="button">Quit game</button>
+    <button id="full" type="button" data-t>Full screen</button>
+    <button id="quit" type="button" data-t>Quit game</button>
   </div>
 </div>
 
 <dialog id="terraindlg" aria-labelledby="terrain-title">
-  <h2 id="terrain-title">terrain</h2>
+  <h2 id="terrain-title" data-t>terrain</h2>
   <canvas id="terrain-large" width="1920" height="696"></canvas>
-  <div class="actions"><button id="terrain-close" type="button">Close</button></div>
+  <div class="actions"><button id="terrain-close" type="button" data-t>Close</button></div>
 </dialog>
 
 <dialog id="schemedlg" aria-labelledby="scheme-title">
-  <h2 id="scheme-title">rules and weapons compared</h2>
-  <p class="note">Lines in which the schemes differ are the bright ones. A weapon: ∞ without end, ×3 three of it, "after 4 turns" not before the fifth turn, "crates" it can come in a weapon crate.</p>
-  <h3>Rules</h3>
+  <h2 id="scheme-title" data-t>rules and weapons compared</h2>
+  <p class="note" data-t>Lines in which the schemes differ are the bright ones. A weapon: ∞ without end, ×3 three of it, "after 4 turns" not before the fifth turn, "crates" it can come in a weapon crate.</p>
+  <h3 data-t>Rules</h3>
   <div class="tscroll"><table id="rules-table" class="cmp"></table></div>
-  <h3>Weapons</h3>
+  <h3 data-t>Weapons</h3>
   <div class="tscroll"><table id="weapons-table" class="cmp"></table></div>
-  <div class="actions"><button id="scheme-close" type="button">Close</button></div>
+  <div class="actions"><button id="scheme-close" type="button" data-t>Close</button></div>
 </dialog>
-
 
 </body>
 </html>

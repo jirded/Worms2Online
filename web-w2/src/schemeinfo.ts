@@ -2,6 +2,7 @@
 // schemes side by side in a dialog, so that a player sees what they differ in.  The words come from the files
 // themselves (scheme.ts reads them).  A game folder without rules or weapons files is left with those its own
 // game.dat holds (the path ''): they are read out of that file.
+import { tx } from './i18n';
 import { parseOpt, parseWep, rulesOfGame, rulesRows, weaponText, weaponsOf, weaponsOfGame, type Rules, type WeaponInfo } from './scheme';
 
 export interface SchemeFiles {
@@ -46,7 +47,11 @@ export function mountSchemeInfo(boxes: { rules: HTMLElement; weapons: HTMLElemen
     return p;
   }
   const nameOf = (list: { path: string; name: string }[], path: string) => path ? list.find(s => s.path === path)?.name ?? path : LAST;
-  const failed = (box: HTMLElement, what: string, e: unknown) => { log(`[page] ${what}: ${e}`); box.replaceChildren(el('p', 'note', `These ${what} cannot be read: ${e instanceof Error ? e.message : e}`)); };
+  const failed = (box: HTMLElement, what: 'rules' | 'weapons', e: unknown) => {
+    log(`[page] ${what}: ${e}`);
+    const why = e instanceof Error ? e.message : e;
+    box.replaceChildren(el('p', 'note', what === 'rules' ? tx('These rules cannot be read: {0}', why) : tx('These weapons cannot be read: {0}', why)));
+  };
 
   function showRules(path: string) {
     if (!path && !lastOnly(lists.rules)) { boxes.rules.replaceChildren(); return; }
@@ -54,7 +59,7 @@ export function mountSchemeInfo(boxes: { rules: HTMLElement; weapons: HTMLElemen
       if (chosen.rules !== path) return;                   // another was chosen meanwhile
       const dl = el('dl', 'stats');
       for (const row of rulesRows(r)) { const cell = el('div'); cell.append(el('dt', '', row.label), el('dd', '', row.value)); dl.append(cell); }
-      boxes.rules.replaceChildren(el('h3', '', path ? `Rules: ${nameOf(lists.rules, path)}` : 'The rules in your game folder\'s game.dat'), dl);
+      boxes.rules.replaceChildren(el('h3', '', path ? tx('Rules: {0}', nameOf(lists.rules, path)) : tx('The rules in your game folder\'s game.dat')), dl);
     }, e => { if (chosen.rules === path) failed(boxes.rules, 'rules', e); });
   }
   function showWeapons(path: string) {
@@ -67,19 +72,19 @@ export function mountSchemeInfo(boxes: { rules: HTMLElement; weapons: HTMLElemen
         if (!ws.length) return;
         const ul = el('ul', 'chips');
         for (const w of ws) {
-          const li = el('li', '', w.name);
+          const li = el('li', '', tx(w.name));
           if (count) li.append(el('b', '', w.stock === Infinity ? '∞' : `×${w.stock}`));
-          if (count && w.delay) li.append(el('small', '', `after ${w.delay} turns`));
+          if (count && w.delay) li.append(el('small', '', tx('after {0} turns', w.delay)));
           ul.append(li);
         }
         const cell = el('div'), dd = el('dd');
         dd.append(ul); cell.append(el('dt', '', label), dd); dl.append(cell);
       };
-      group('From the first turn', list.filter(w => w.stock > 0 && !w.delay), true);
-      group('Later', list.filter(w => w.stock > 0 && w.delay > 0), true);
-      group('Only from crates', list.filter(w => w.crate > 0 && !w.stock), false);
-      if (!list.some(w => w.stock > 0)) { const cell = el('div'); cell.append(el('dt', '', 'From the first turn'), el('dd', '', 'Nothing')); dl.prepend(cell); }
-      boxes.weapons.replaceChildren(el('h3', '', path ? `Weapons: ${nameOf(lists.weapons, path)}` : 'The weapons in your game folder\'s game.dat'), dl);
+      group(tx('From the first turn'), list.filter(w => w.stock > 0 && !w.delay), true);
+      group(tx('Later'), list.filter(w => w.stock > 0 && w.delay > 0), true);
+      group(tx('Only from crates'), list.filter(w => w.crate > 0 && !w.stock), false);
+      if (!list.some(w => w.stock > 0)) { const cell = el('div'); cell.append(el('dt', '', tx('From the first turn')), el('dd', '', tx('Nothing'))); dl.prepend(cell); }
+      boxes.weapons.replaceChildren(el('h3', '', path ? tx('Weapons: {0}', nameOf(lists.weapons, path)) : tx('The weapons in your game folder\'s game.dat')), dl);
     }, e => { if (chosen.weapons === path) failed(boxes.weapons, 'weapons', e); });
   }
 
@@ -105,7 +110,7 @@ export function mountSchemeInfo(boxes: { rules: HTMLElement; weapons: HTMLElemen
     const rRows = rs.map(r => r ? new Map(rulesRows(r, true).map(x => [x.label, x.value])) : new Map<string, string>());
     const labels = [...new Set(rRows.flatMap(m => [...m.keys()]))];
     table(rulesTable, rPaths.map(p => ({ name: nameOf(lists.rules, p), chosen: p === chosen.rules })), labels.map(label => ({ label, cells: rRows.map(m => m.get(label) ?? '–') })));
-    const names = ws.find(w => w)?.map(w => w.name) ?? [];
+    const names = ws.find(w => w)?.map(w => tx(w.name)) ?? [];
     table(weaponsTable, wPaths.map(p => ({ name: nameOf(lists.weapons, p), chosen: p === chosen.weapons })), names.map((label, i) => ({ label, cells: ws.map(w => w ? weaponText(w[i]) : '–') })));
     dlg.showModal();
     dlg.scrollTop = 0;

@@ -16,16 +16,18 @@ import { mountLandscape, mountStars } from './landscape';
 import { renderRoster } from './roster';
 import { mountTerrain } from './terrain';
 import { mountSchemeInfo } from './schemeinfo';
-import { toStock, withMe, type Match } from './gamedat';
-import { buildGame, dataUrl, fetchManifest, fileOf, findFile, hasTemplate, levelsOf, prepareMatch, readRound, rulesTimes, schemesOf, voiceFilesOf, voicesOf, writeRound, type Manifest } from './prepare';
+import { setNameCodePage, toStock, withMe, type Match } from './gamedat';
+import { buildGame, dataUrl, fetchManifest, fileOf, findFile, folderLanguage, hasTemplate, languageFile, levelsOf, prepareMatch, readRound, rulesTimes, schemesOf, voiceFilesOf, voicesOf, writeRound, type Manifest } from './prepare';
 import { fromBase64, mountOnline, netMatch, toBase64, type Online, type Start } from './online';
 import { afterRound, newSession, score, type Session } from './session';
 import type { RoundStats } from './stats';
 import { tracksOf } from './music';
+import { LANGS, chooseLanguage, language, t, translatePage } from './i18n';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const q = new URLSearchParams(location.search);
 const pageId = Math.random().toString(36).slice(2, 6);
+translatePage();                                        // index.html's own sentences, before anything is shown
 
 // ---- log: kept in the page (the log dialog) and sent to the server in batches
 const lines: string[] = [];
@@ -69,10 +71,10 @@ const canvas = $<HTMLCanvasElement>('screen'), bar = $('bar'), fpsEl = $('fps');
 function say(text: string, kind: 'idle' | 'busy' | 'bad' = 'idle') { status.textContent = text; status.dataset.kind = kind; }
 
 function problem(): string | null {
-  if (!window.isSecureContext) return 'This page needs a secure address (https or localhost).';
+  if (!window.isSecureContext) return t('This page needs a secure address (https or localhost).');
   if (!(window as any).crossOriginIsolated || typeof SharedArrayBuffer === 'undefined')
-    return 'This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project\'s server.';
-  if (!navigator.storage?.getDirectory) return 'This browser has no private file storage (OPFS), which the saves need.';
+    return t('This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project\'s server.');
+  if (!navigator.storage?.getDirectory) return t('This browser has no private file storage (OPFS), which the saves need.');
   return null;
 }
 
@@ -86,12 +88,12 @@ function showResult(title: string, text: string, r: RoundStats | null) {
   resultEl.hidden = false;
   $('result-title').textContent = title;
   $('result-text').textContent = text;
-  $('result-score').textContent = session ? `${score(session)}${session.roundsToWin > 1 ? `  (first to ${session.roundsToWin})` : ''}` : '';
+  $('result-score').textContent = session ? `${score(session)}${session.roundsToWin > 1 ? t('  (first to {0})', session.roundsToWin) : ''}` : '';
   const rows = $('result-rows');
   rows.replaceChildren();
-  if (r && session) r.teams.forEach((t, i) => {
+  if (r && session) r.teams.forEach((team, i) => {
     const tr = document.createElement('tr');
-    for (const v of [session!.names[i] || `Team ${i + 1}`, `${t.alive} of ${t.worms.length}`, String(t.kills), String(t.damageDone)]) {
+    for (const v of [session!.names[i] || t('Team {0}', i + 1), t('{0} of {1}', team.alive, team.worms.length), String(team.kills), String(team.damageDone)]) {
       const td = document.createElement('td'); td.textContent = v; tr.append(td);
     }
     rows.append(tr);
@@ -106,6 +108,15 @@ let busy = false;
  *  body[data-view]: home, local, rooms, new, room. */
 let place: 'home' | 'local' | 'online' = 'home';
 const backBtn = $<HTMLButtonElement>('back');
+/** the page's languages (i18n.ts): choosing another loads the page anew, so not in a room or a match */
+const langBox = $('lang');
+for (const l of LANGS) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = l.name; b.lang = l.code;
+  b.setAttribute('aria-pressed', String(l.code === language()));
+  b.addEventListener('click', () => chooseLanguage(l.code));
+  langBox.append(b);
+}
 const viewNow = () => place === 'online' ? online?.view() ?? 'rooms' : place;
 function go(to: 'home' | 'local' | 'online'): boolean {
   if (busy || session || !online) return false;
@@ -123,11 +134,12 @@ function refresh() {
   document.body.dataset.view = v;
   const saysReady = guest && !session;
   playBtn.disabled = busy || place === 'home' || (place === 'online' && !inRoom) || (guest && !!session);
-  playBtn.textContent = saysReady ? (online!.ready() ? 'Not ready' : 'Ready') : session ? `Play round ${session.round}` : 'Play';
+  playBtn.textContent = saysReady ? (online!.ready() ? t('Not ready') : t('Ready')) : session ? t('Play round {0}', session.round) : t('Play');
   playBtn.classList.toggle('isready', saysReady && online!.ready());
   endBtn.hidden = !session || place === 'online' && !(inRoom && !guest);
   backBtn.disabled = busy || !!session;
-  backBtn.textContent = v === 'new' ? '← Back to the rooms' : '← Back';
+  backBtn.textContent = v === 'new' ? t('← Back to the rooms') : t('← Back');
+  for (const b of langBox.querySelectorAll('button')) b.disabled = busy || !!session || inRoom;    // it loads the page anew
 }
 $('go-local').addEventListener('click', () => go('local'));
 $('go-online').addEventListener('click', () => go('online'));
@@ -142,8 +154,8 @@ async function roundOver() {
   if (!session) return;
   const r = await readRound(log), round = session.round, o = afterRound(session, r);
   log(`[page] round ${round}: ${o.text} ${score(session)}`);
-  if (o.kind === 'round' || o.kind === 'draw') { showResult(`round ${round}`, o.text, r); setSession(session); say('Ready for the next round.'); }
-  else { showResult(o.kind === 'match' ? 'match over' : `round ${round}`, o.text, r); setSession(null); say(o.kind === 'match' ? 'The match is over.' : 'The match was ended.'); }
+  if (o.kind === 'round' || o.kind === 'draw') { showResult(t('round {0}', round), o.text, r); setSession(session); say(t('Ready for the next round.')); }
+  else { showResult(o.kind === 'match' ? t('match over') : t('round {0}', round), o.text, r); setSession(null); say(o.kind === 'match' ? t('The match is over.') : t('The match was ended.')); }
 }
 
 // ---- the match menu; the game folder's list (for the terrains and the template of game.dat) comes from the server
@@ -172,7 +184,7 @@ let folder: { m: Manifest; levels: ReturnType<typeof levelsOf> } | null = null;
 /** what a terrain is called: a ready-made one by its group and name, '' the game folder's own */
 function terrainName(level: string): string {
   const known = folder?.levels.find(l => l.path === level);
-  return known ? `${known.group}: ${known.name}` : level ? level.replace(/^.*\//, '').replace(/\.dat$/i, '') : LAST_TERRAIN;
+  return known ? `${t(known.group)}: ${known.name}` : level ? level.replace(/^.*\//, '').replace(/\.dat$/i, '') : t(LAST_TERRAIN);
 }
 function showTerrain() {
   if (!folder) return;
@@ -202,6 +214,13 @@ function gameFolder(): Promise<Manifest> {
     schemeInfo.setLists({ rules: s.rules, weapons: s.weapons, hasLast: hasTemplate(m) });
     schemeInfo.show(menu.state().rules, menu.state().weapons);
     if (!game && !busy) ready();
+    // which letters a name can have: those of the folder's font (a folder W2-Plus set up for a language)
+    void folderLanguage(m).then(l => {
+      if (!l) return;
+      const ok = setNameCodePage(l.codePage);
+      log(`[page] the game folder is set up for "${l.code}": names in code page ${l.codePage}${ok ? '' : ' (which this browser does not know: Latin-1)'}`);
+      menu.localizeDefaults();
+    }, e => log(`[page] the game folder's language: ${e}`));
     return m;
   }, e => { manifest = null; throw e; });
 }
@@ -209,7 +228,7 @@ function gameFolder(): Promise<Manifest> {
 function ready() {
   // in a room, what the room waits for comes before what the match lacks (alone in it, the host has one team)
   const page = problem(), room = online?.problem() ?? null, match = menu.problem();
-  if (page) say(page, 'bad'); else if (room) say(room); else if (match) say(match, 'bad'); else say(session ? 'Ready for the next round.' : 'Ready.');
+  if (page) say(page, 'bad'); else if (room) say(room); else if (match) say(match, 'bad'); else say(session ? t('Ready for the next round.') : t('Ready.'));
 }
 
 /** ?net=room:me:names (development): the menu's match as a network match, and its seed */
@@ -266,13 +285,13 @@ let settled: Promise<void> = Promise.resolve();
 async function hostStart() {
   if (!online) return;
   busy = true; refresh();
-  say('Setting up the match…', 'busy');
+  say(t('Setting up the match…'), 'busy');
   try {
     const folder = await gameFolder(), st = menu.state(), players = online.players();
     const s = session ?? newSession(st.match);
     const game = await buildGame(folder, { ...st, match: netMatch(st.match, players, online.gameRoom()) }, s.wins, crypto.getRandomValues(new Uint32Array(1))[0]);
     online.start({ game: toBase64(game), level: st.level, players: players.map(p => p.id), fastCpu: st.display.fastCpu, session: s });
-    startTimer = window.setTimeout(() => { if (busy && !game) { busy = false; refresh(); say('The room did not answer. Try again.', 'bad'); } }, 8000);
+    startTimer = window.setTimeout(() => { if (busy && !game) { busy = false; refresh(); say(t('The room did not answer. Try again.'), 'bad'); } }, 8000);
   } catch (e) {
     log(`[page] ${e}`);
     busy = false; refresh();
@@ -284,7 +303,7 @@ async function roomRound(start: Start) {
   clearTimeout(startTimer);
   await settled;
   const me = start.players.indexOf(online.me());
-  if (me < 0) { say('A round is being played without you: you have no team in it.'); return; }
+  if (me < 0) { say(t('A round is being played without you: you have no team in it.')); return; }
   log(`[page] a round of the room: this page is player ${me} of ${start.players.length}`);
   await run(async () => {
     setSession(structuredClone(start.session));
@@ -312,20 +331,22 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
     // from the viewport (prepareMatch), which is then the screen.
     if (menu.state().display.fullscreen && !document.fullscreenElement) await enterFullscreen();
     if (!module) {
-      say('Downloading the game module…', 'busy');
+      say(t('Downloading the game module…'), 'busy');
       const url = q.get('wasm') ?? '/game.wasm';
       const res = await fetch(url);
       if (!res.ok) throw new Error(`${url}: ${res.status} ${res.statusText}. Build it with tools/w2_web_build.sh.`);
       module = await WebAssembly.compileStreaming(res);
     }
-    say('Setting up the match…', 'busy');
+    say(t('Setting up the match…'), 'busy');
     const folder = await gameFolder();
     await prepare(folder);
     resultEl.hidden = true;
-    say('Starting…', 'busy');
+    say(t('Starting…'), 'busy');
     const env: Record<string, string> = {};
     const display = menu.state().display;
     if (display.screen === 'original') env.W2_MODULES = '0';      // the game as it was: no W2-Plus module is loaded
+    // the game's own sentences in the page's language, when the game folder has them (runtime/w2/w2_lang.c)
+    if (language() !== 'en' && languageFile(folder, language())) env.W2_LANG = language();
     canvas.classList.toggle('smooth', display.smooth);
     for (const e of q.getAll('env')) { const i = e.indexOf('='); if (i > 0) env[e.slice(0, i)] = e.slice(i + 1); }
     stage.hidden = false; start.hidden = true;
@@ -335,14 +356,14 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
       onSize: (w, h) => { canvas.style.setProperty('--game-aspect', String(w / h)); log(`[page] the picture is ${w}x${h}`); },
     });
     (window as any).__game = g;
-    say('Running.', 'busy');
+    say(t('Running.'), 'busy');
     let settle!: () => void;
     settled = new Promise(r => { settle = r; });
     void g.exited.then(code => {
       game = null; (window as any).__game = null;
       stage.hidden = true; start.hidden = false; bar.hidden = true;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-      say(code === 0 ? 'The game ended.' : code === -1 ? 'The game was stopped.' : `The game ended with code ${code}. See the log.`, code > 0 ? 'bad' : 'idle');
+      say(code === 0 ? t('The game ended.') : code === -1 ? t('The game was stopped.') : t('The game ended with code {0}.', code), code > 0 ? 'bad' : 'idle');
       void (code === 0 ? roundOver() : Promise.resolve(setSession(null))).catch(e => { log(`[page] ${e}`); setSession(null); })
         .finally(() => { busy = false; refresh(); afterGame(); if (!playBtn.disabled) playBtn.focus(); flush(); settle(); });
     });
@@ -361,7 +382,7 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
 function afterGame() {
   if (online?.isHost() && !session) online.idle();
   if (idleAsked) roomIdle();
-  if (online?.inRoom() && !online.isHost() && session) say('The host starts the next round.');
+  if (online?.inRoom() && !online.isHost() && session) say(t('The host starts the next round.'));
 }
 playBtn.addEventListener('click', () => void play());
 endBtn.addEventListener('click', () => { if (!game && !busy) { setSession(null); resultEl.hidden = true; online?.idle(); ready(); } });
@@ -391,7 +412,7 @@ $('full').addEventListener('click', () => {
   if (document.fullscreenElement) void document.exitFullscreen(); else void stage.requestFullscreen().catch(e => log(`[page] full screen: ${e}`));
   canvas.focus();
 });
-$('quit').addEventListener('click', () => { bar.hidden = true; say('Closing the game…', 'busy'); void game?.quit(); });
+$('quit').addEventListener('click', () => { bar.hidden = true; say(t('Closing the game…'), 'busy'); void game?.quit(); });
 
 ready();
 void gameFolder().catch(e => { log(`[page] ${e}`); say(String(e instanceof Error ? e.message : e), 'bad'); });
