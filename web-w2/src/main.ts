@@ -393,11 +393,6 @@ $('full').addEventListener('click', () => {
 });
 $('quit').addEventListener('click', () => { bar.hidden = true; say('Closing the game…', 'busy'); void game?.quit(); });
 
-// ---- log dialog
-const logDlg = $<HTMLDialogElement>('logdlg'), logText = $<HTMLTextAreaElement>('logtext');
-$('show-log').addEventListener('click', () => { logText.value = lines.join('\n'); logDlg.showModal(); logText.scrollTop = logText.scrollHeight; });
-$('log-close').addEventListener('click', () => logDlg.close());
-
 ready();
 void gameFolder().catch(e => { log(`[page] ${e}`); say(String(e instanceof Error ? e.message : e), 'bad'); });
 mountLandscape($<HTMLCanvasElement>('land'));
