@@ -63,6 +63,22 @@ export async function folderLanguage(m: Manifest): Promise<{ code: string; codeP
 }
 /** the game folder's file of the game's sentences in a language, or null */
 export const languageFile = (m: Manifest, code: string) => findFile(m, `${code}.dw2lang`);
+/** The game's own sentences in the page's language (runtime/w2/w2_lang.c reads <code>.dw2lang when W2_LANG says
+ *  so).  The game folder's own file when it has one (a folder W2-Plus set up for that language: it has the
+ *  letters too); else the page's (web-w2/gamelang, built into /gamelang/<code>.dw2lang), put into the save
+ *  folder, which the game reads before the game folder.  false: neither has it, the game speaks English. */
+export async function gameLanguage(m: Manifest, code: string, log: (s: string) => void): Promise<boolean> {
+  const file = `${code}.dw2lang`;
+  if (languageFile(m, code)) { await removeSave(file); return true; }      // nothing of ours in its way
+  try {
+    const r = await fetch(`/gamelang/${file}`);
+    if (!r.ok) { log(`[page] the game has no sentences in "${code}": ${r.status}`); return false; }
+    const d = new Uint8Array(await r.arrayBuffer());
+    if (String.fromCharCode(...d.subarray(0, 7)) !== 'DW2Lang') { log(`[page] /gamelang/${file} is not a language file`); return false; }
+    await writeSave(file, d);
+    return true;
+  } catch (e) { log(`[page] the game's sentences in "${code}": ${e}`); return false; }
+}
 /** where the server has a file of the game folder */
 export const dataUrl = (path: string) => '/data/' + path.split('/').map(encodeURIComponent).join('/');
 /** whether the game folder has a game.dat of its own to take the weapons and rules from */

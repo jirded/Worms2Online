@@ -1,0 +1,323 @@
+# The game's own sentences in German: the weapons' names, what the game says during a round, its Escape menu.
+# Our own translation.  A line: the sentence's number (places.txt), a tab, the sentence.  A sentence keeps its
+# number's shape: "!" at the start where the original has one, and the same %s (a name) and %d (a number).
+# web-w2/build.mjs makes dist/gamelang/de.dw2lang of it, which the page hands to the game when the page is in
+# German and the game folder has no German of its own (src/prepare.ts gameLanguage).
+@name German
+@codepage 1252
+0	???????
+1	Patsys magische Kugel
+2	Super-Bananenbombe
+3	Zielsuchender Luftangriff
+4	Betonesel
+5	Mikes Teppichbombe
+6	Verwirrter Schafangriff
+7	Unbezahlbare Ming-Vase
+8	Zielsuchende Splitterbombe
+9	Heilige Handgranate
+10	Magische Kugel
+11	Atombombe
+12	Schweißbrenner
+13	Brieftaube
+14	Superschaf
+15	Heilsarmee
+16	Alte Frau
+17	Verrückte Kuh
+18	Klonschaf
+19	Schaf
+20	MB-Bombe
+21	Superbanane
+22	Fallschirm
+23	Aussetzen
+24	Aufgeben
+25	Bungee
+26	Ninjaseil
+27	Teleporter
+28	Stupser
+29	Baseballschläger
+30	Presslufthammer
+31	Träger
+32	Postangriff
+33	Napalmangriff
+34	Zielsuch-Angriff
+35	Luftangriff
+36	Esel
+37	Teppichbombe
+38	Schafangriff
+39	Ming-Vase
+40	Mine
+41	Dynamit
+42	Kamikaze
+43	Dragon Ball
+44	Feuerschlag
+45	Minigun
+46	Uzi
+47	Pistole
+48	Schrotflinte
+49	Benzinbombe
+50	Zielsuch-Splitter
+51	Heilige Granate
+52	Bananenbombe
+53	Splitterbombe
+54	Granate
+55	Mörser
+56	Zielsuchrakete
+57	Bazooka
+58	15 irre Abschüsse, %s muss schummeln!
+59	Das muss ein Rekord sein! 15 Abschüsse!
+60	Kaum zu glauben! 15 Abschüsse von %s!
+61	Super-15er-Salve von %s!
+62	Maximale 15er-Superkombo von %s!!
+63	14 irre Abschüsse, %s muss schummeln!
+64	Das muss ein Rekord sein! 14 Abschüsse!
+65	Kaum zu glauben! 14 Abschüsse von %s!
+66	Super-14er-Salve von %s!
+67	Maximale 14er-Superkombo von %s!!
+68	13 irre Abschüsse, hast du das gesehen?
+69	Für manche Pech! 13 Abschüsse für %s!
+70	Ein Bäckerdutzend für %s!!
+71	12 irre Abschüsse, hast du das gesehen?
+72	Kaum zu glauben! 12 Abschüsse von %s!
+73	Super-12er-Salve von %s!
+74	Umwerfende 12er-Kombo von %s!!
+75	%s holt sich 11!
+76	11 irre Abschüsse, hast du das gesehen?
+77	%s lässt es krachen und schafft 11!
+78	Kaum zu glauben! 11 Abschüsse von %s!
+79	Super-11er-Salve von %s!
+80	Unglaubliche 11er-Kombo!
+81	%s holt ein 10er-Pack!
+82	Kaum zu glauben! 10 Abschüsse von %s!
+83	%s landet einen Top-10-Hit!
+84	10-facher Spaß für %s
+85	Irre 9er-Salve!
+86	Die Katze ist hin! 9 Leben weg!
+87	%s holt sich 9!
+88	9 irre Abschüsse, hast du das gesehen?
+89	%s lässt es krachen und schafft 9!
+90	Kaum zu glauben! 9 Abschüsse von %s!
+91	Super-9er-Salve von %s!
+92	Unglaubliche 9er-Kombo!
+93	%s holt sich 8!
+94	8 irre Abschüsse, hast du das gesehen?
+95	%s lässt es krachen und schafft 8!
+96	Kaum zu glauben! 8 Abschüsse von %s!
+97	Super-8er-Salve von %s!
+98	Unglaubliche 8er-Kombo!
+99	7 Abschüsse, hast du das gesehen?
+100	Der 7. Himmel für %s
+101	%s lässt es krachen und holt 7!
+102	Kaum zu glauben! 7 Abschüsse von %s!
+103	Super-7er-Salve von %s!
+104	Glückszahl 7 für %s
+105	%s hat nur die Sechs im Kopf!
+106	%s holt ein Sixpack!
+107	6 Abschüsse, hast du das gesehen?
+108	6!! Leg dich nicht mit %s an!
+109	%s lässt es krachen und holt 6!
+110	Kaum zu glauben! 6 Abschüsse von %s!
+111	Super-6er-Salve von %s!
+112	%s, die Sechser-Maschine!
+113	5 Abschüsse, hast du das gesehen?
+114	5!! Leg dich nicht mit %s an!
+115	%s lässt es krachen und holt 5!
+116	FÜNF Abschüsse von %s!
+117	5er-Kombo von %s!
+118	%s holt eine irre 5er-Kombo!
+119	Hast du das gesehen? 4 Abschüsse!
+120	%s lässt es krachen und sackt 4 ein!
+121	1-2-3-4 Abschüsse von %s!
+122	4er-Kombo von %s!
+123	%s holt eine irre 4er-Kombo!
+124	Dreier für %s!
+125	%s teilt gleich dreifach aus!
+126	%s holt ein 3er-Pack
+127	%s erledigt 3!
+128	Schöner Dreier von %s
+129	3 zum Preis von 1!
+130	Drei auf einen Streich, %s
+131	Kinderleicht, 1-2-3, für %s
+132	%s landet eine 3er-Kombo!
+133	Zwei-Kerben-Kombo von %s
+134	Schöne Kombo von %s
+135	Doppelschlag-Kombo für %s
+136	%s verdoppelt
+137	%s kriegt 2 zum Preis von 1
+138	%s sackt ein Doppelpack ein
+139	Schönes Paar von %s
+140	Doppelte Dosis von %s
+141	%s zeigt die alte Eins-Zwei
+142	Doppelt so schön für %s
+143	%s landet einen Doppelabschuss!
+144	%s fällt ein Urteil
+145	%s pickt sich einen raus
+146	Ein Kinderspiel für %s
+147	%s schaltet einen aus
+148	%s testet das Wasser
+149	%s markiert die Stelle
+150	%s besteht darauf: Es ist persönlich
+151	%s bringt den Tod
+152	%s heizt ordentlich ein
+153	%s richtet Schaden an
+154	Achtung, %s ist unterwegs
+155	%s zeigt keine Reue
+156	%s erledigt einen
+157	%s vergeudet keine Zeit, nur Würmer
+158	%s bleibt cool
+159	%s ritzt eine Kerbe
+160	%s teilt Strafen aus
+161	%s macht ernst
+162	Taktik ade, es ist SUDDEN DEATH!
+163	Vorsicht da draußen, es ist SUDDEN DEATH!
+164	Zeit um! SUDDEN DEATH AKTIVIERT!
+165	Es ist Zeit für... SUDDEN DEATH!
+166	Lass sie zahlen! SUDDEN DEATH!
+167	SUDDEN-DEATH-MODUS AN!
+168	Beeil dich lieber... Sudden Death droht!
+169	Auf der Uhr ist nicht mehr viel...
+170	Beeilung... nicht mehr lange
+171	Die Zeit verrinnt...
+172	Die Uhr tickt
+173	Nicht mehr lange...
+174	Glückwunsch an %s!
+175	%s. Numero Uno!
+176	%s gewinnt die Runde!
+177	Sieg für %s!
+178	Gut gemacht, %s
+179	Für %s ist es zu spät
+180	%s ist im Einsatz verschollen
+181	%s biss ins Gras
+182	%s hat es nicht gepackt
+183	%s ist raus hier!
+184	%s ist raus!
+185	%s verblasst
+186	Nasser Abgang, %s
+187	%s schwamm wie ein Stein
+188	%s schläft auf dem Meeresgrund
+189	%s ging auf Tauchgang
+190	%s ging baden
+191	%s liegt auf dem Meeresboden
+192	%s sank wie die Titanic
+193	%s ging unter
+194	%s schläft bei den Fischen
+195	%s ist vom Haken gerutscht
+196	%s ist ertrunken
+197	%s klopft an die Himmelstür
+198	%s winkte zum Abschied
+199	Es war schön, %s zu kennen
+200	Mach's gut, %s
+201	Unser Beileid für %s
+202	%s wird der Medizin gespendet
+203	%s war eh zu nichts nutze
+204	%s wurde ausgerottet
+205	%s wurde ausradiert
+206	%s ist fort, aber nicht vergessen
+207	%s wurde terminiert
+208	%s hat es so gewollt
+209	%s hat es verdient
+210	Eine Träne für den armen %s
+211	%s wird betrauert
+212	%s fand sein Ende
+213	%s existiert nicht mehr
+214	%s ist von uns gegangen
+215	%s hat den Löffel abgegeben
+216	Habt Mitleid mit %s
+217	%s schaffte es nicht
+218	%s war nicht hart genug
+219	%s sieht die Radieschen von unten
+220	%s hält Erdnickerchen
+221	%s beißt ins Gras
+222	%s konnte nicht mehr
+223	%s hat die Hufe hochgerissen
+224	%s wurde erledigt
+225	%s ist weg
+226	%s wird uns fehlen
+227	%s ist tot und begraben
+228	%s liegt 2 Meter tief
+229	Oooch, armer %s
+230	Armer %s
+231	%s ist nicht mehr
+232	%s ist tot
+233	%s ist Geschichte
+234	%s ist jetzt beim großen Wurm im Himmel
+235	%s ist ein Ex-Wurm
+236	!%s heckt einen Meisterplan aus...
+237	!%s ist am Zug...
+238	!%s brütet über dem nächsten Zug
+239	!%s plant den nächsten Zug
+240	!%s überblickt die Lage
+241	!%s überdenkt den Zug
+242	!%s ist dran
+243	!%s rüstet sich
+244	!Zeit für %s
+245	!%s tritt an
+246	!Hier kommt %s
+247	!Gib's ihnen, %s
+248	!%s ist bereit zum Kampf
+249	!%s ist bereit für Action
+250	!%s tritt mutig vor
+251	!%s wittert den Sieg
+252	!Auf geht's, %s
+253	Unentschieden. Wie öde.
+254	Hoffentlich reicht die Energie fürs Rückspiel!
+255	Ein ganz ödes Unentschieden!
+256	Völlig ergebnislos!
+257	Keiner mehr da, der den Sieg beansprucht!
+258	Unentschieden! Alles noch mal von vorn!
+259	Unentschieden! Alles für die Katz!
+260	Gähn... Remis.
+261	Was für ein öder Ausgang - alle tot!
+262	Unentschieden
+263	Können wir dich damit locken?
+264	Es regnet Waffen!
+265	Als Geschenk verpackt und startklar!
+266	Einsammeln und zerstören!
+267	Jemand mag dich...
+268	Coole Sachen kommen in kleinen Paketen
+269	Was für ein Glück!
+270	Hast du Geburtstag?
+271	Weihnachten kommt früher!
+272	Glück, Glück, Glück!
+273	Vorsicht, das könnte eine Falle sein!
+274	Wer zuerst kommt, mahlt zuerst
+275	Schnell! Ein Waffenabwurf!
+276	Was ist in der Kiste?
+277	Was da wohl drin ist?
+278	Das ist kein Pausenbrot!
+279	Partyzeit!
+280	Ein Geschenk der Götter!
+281	Ein Juwel vom Himmel!
+282	Eine Waffenkiste!
+283	Das Arsenal von %s wächst
+284	Nachschub für %s ist da
+285	%s bekommt Verstärkung
+286	Verstärkung für %s trifft ein
+287	Das verdient einen zweiten Blick
+288	Jetzt geht es richtig heiß her!
+289	Kurz blinzeln und es ist vorbei...
+290	Sieh, wie man es macht...
+291	Schau genau hin...
+292	Das haben wir auf Band!
+293	Das verdient eine Wiederholung...
+294	Unglaublich... Wiederholung folgt
+295	Falls du es verpasst hast...
+296	Sehen wir es uns noch mal an...
+297	Das schauen wir uns noch mal an!
+298	Sek
+299	Herde
+300	Abprall
+301	NEIN
+302	JA
+303	Bist du sicher?
+304	Spiel beenden
+305	Runde unentschieden
+306	Sudden Death erzwingen
+307	Siege bis zum Gesamtsieg: %d
+308	Suche Netzwerk : %d
+309	*Flüstern*
+310	** Sprengfalle **
+311	%s - wegen Netzwerkfehler ausgeschieden!
+312	Warte auf andere Spieler
+313	!Noch %d Schüsse
+314	!Noch 1 Schuss
+315	!*** KEINE Schüsse mehr ***

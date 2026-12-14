@@ -41,12 +41,25 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; font-weigh
 html:not([data-lang]) body { visibility: hidden; }
 /* the choice of language, at the title's right */
 #sky .col { position: relative; }
-#lang { position: absolute; right: 24px; top: 4px; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 999px; }
-#lang button { padding: 4px 12px; font-size: 13px; font-weight: 600; color: var(--dim); background: transparent; border: 0; border-radius: 999px; }
-#lang button:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--text); }
-#lang button[aria-pressed="true"] { color: var(--night); background: var(--text); }
-#lang button:disabled:not([aria-pressed="true"]) { opacity: 0.45; }
-@media (max-width: 640px) { #lang { position: static; width: max-content; margin-bottom: 14px; } }
+#lang { position: absolute; right: 24px; top: 4px; z-index: 5; font-size: 14px; font-weight: 600; }
+.flag { flex: none; width: 24px; height: 16px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.28); }
+.langbtn { display: flex; align-items: center; gap: 10px; min-width: 164px; padding: 8px 12px; color: var(--text); background: var(--box);
+  border: 1px solid var(--edge); border-radius: 8px; }
+.langbtn span { flex: 1; text-align: left; }
+.langbtn:hover:not(:disabled), .langbtn[aria-expanded="true"] { border-color: var(--edge-strong); }
+.langbtn:disabled { opacity: 0.5; }
+.chev { flex: none; width: 12px; height: 8px; color: var(--dim); transition: transform 0.15s; }
+.langbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.langlist { position: absolute; right: 0; top: calc(100% + 6px); min-width: 100%; margin: 0; padding: 5px; list-style: none; background: var(--box-solid);
+  border: 1px solid var(--edge-strong); border-radius: 10px; box-shadow: 0 14px 34px rgb(0 0 0 / 0.55); }
+.langlist[hidden] { display: none; }
+.langlist li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: var(--text); cursor: pointer; white-space: nowrap; }
+.langlist li span { flex: 1; }
+.langlist li:hover, .langlist li:focus-visible { background: rgb(255 255 255 / 0.09); outline: none; }
+.langlist li[aria-selected="true"] { color: var(--gold); }
+.langlist li[aria-selected="true"]::after { content: ""; flex: none; width: 5px; height: 10px; margin: 0 4px 3px 6px; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+@media (max-width: 640px) { #lang { position: relative; right: auto; top: auto; width: max-content; margin-bottom: 14px; } .langlist { right: auto; left: 0; } }
 
 /* ---- the menu, in boxes like the game's labels; beside it what starts the game */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
@@ -60,7 +73,7 @@ html:not([data-lang]) body { visibility: hidden; }
 .teams { list-style: none; margin: 0 0 14px; padding: 0; }
 .team { padding: 10px 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
 .team:first-child { padding-top: 0; }
-.trow { display: grid; grid-template-columns: 1fr auto minmax(0, 200px) auto; gap: 8px; align-items: center; }
+.trow { display: grid; grid-template-columns: 1fr auto minmax(0, 224px) auto; gap: 8px; align-items: center; }
 /* a team's name as the game writes it over its worms: in the team's colour */
 #match input.tname { color: var(--team); border-color: var(--team); font-weight: 700; }
 .tvoicebox { display: flex; gap: 4px; min-width: 0; }

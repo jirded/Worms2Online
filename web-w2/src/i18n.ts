@@ -13,11 +13,13 @@
 // browser), else the browser's own first language that the page has.  Changing it loads the page anew, so no
 // part of the page has to be able to redraw itself in another language.  Node (the unit tests): English.
 import { cs } from './lang/cs';
+import { de } from './lang/de';
 
-export type Lang = 'en' | 'cs';
+export type Lang = 'en' | 'cs' | 'de';
 export type Table = Record<string, string | ((...a: any[]) => string)>;
-export const LANGS: { code: Lang; name: string }[] = [{ code: 'en', name: 'English' }, { code: 'cs', name: 'Čeština' }];
-const TABLES: Record<Lang, Table | null> = { en: null, cs };
+/** the languages, each under its own name (langpick.ts draws their flags) */
+export const LANGS: { code: Lang; name: string }[] = [{ code: 'en', name: 'English' }, { code: 'cs', name: 'Čeština' }, { code: 'de', name: 'Deutsch' }];
+const TABLES: Record<Lang, Table | null> = { en: null, cs, de };
 const KEY = 'w2.lang';
 
 const known = (v: unknown): v is Lang => LANGS.some(l => l.code === v);

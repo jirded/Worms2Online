@@ -23,4 +23,13 @@ await esbuild.build({
   minify: !process.env.NOMINIFY, logLevel: 'info', loader: { '.txt': 'text', '.png': 'dataurl' },
 });
 for (const f of ['index.html', 'style.css']) fs.copyFileSync(path.join(here, f), path.join(DIST, f));
+// the game's own sentences in the page's languages (gamelang.mjs): dist/gamelang/<code>.dw2lang
+const { buildLanguage, parseLanguage, parsePlaces } = await import('./gamelang.mjs');
+const places = parsePlaces(fs.readFileSync(path.join(here, 'gamelang/places.txt'), 'utf8'));
+fs.mkdirSync(path.join(DIST, 'gamelang'), { recursive: true });
+for (const f of fs.readdirSync(path.join(here, 'gamelang')).filter(f => f.endsWith('.txt') && f !== 'places.txt')) {
+  const lang = parseLanguage(fs.readFileSync(path.join(here, 'gamelang', f), 'utf8'), f);
+  fs.writeFileSync(path.join(DIST, 'gamelang', f.replace(/\.txt$/, '.dw2lang')), buildLanguage(places, lang));
+  console.log(`  the game's sentences in ${lang.name}: ${lang.sentences.size}`);
+}
 console.log('page built: web-w2/dist');

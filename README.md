@@ -33,10 +33,12 @@ menu of its own and writes the files the game reads.
 
 **Languages**
 
-- The page is in English and Czech: it follows the browser, and the choice is at the top of the page
+- The page is in English, Czech and German: it follows the browser, and the choice is at the top of the page
   (`web-w2/src/lang/`: a language is one table from the English sentences).
-- With the page in Czech the game itself speaks Czech too, when the game folder has W2-Plus's language file
-  for it (`cs.dw2lang`), and names can have Czech letters when the folder's font has them.
+- The game itself speaks the page's language: the weapons' names, what it says during a round, its Escape
+  menu. German comes from this repository (`web-w2/gamelang/`: our own translation, by the numbers of the
+  game's sentences); Czech from the game folder, when W2-Plus set it up for Czech (`cs.dw2lang`), because
+  Czech letters need that folder's font. Names can have the letters the folder's font has.
 
 **Not there yet:** new random terrain; accounts and moderation.
 

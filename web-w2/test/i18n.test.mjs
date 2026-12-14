@@ -11,8 +11,9 @@ import { loadTs } from './load-ts.mjs';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { t, useLanguage, language } = await loadTs('web-w2/src/i18n.ts');
 const { cs } = await loadTs('web-w2/src/lang/cs.ts');
+const { de } = await loadTs('web-w2/src/lang/de.ts');
 const { WEAPON_NAMES } = await loadTs('web-w2/src/scheme.ts');
-const tables = { cs };
+const tables = { cs, de };
 
 /** a string literal's text: 'a\'b' -> a'b */
 const unquote = s => s.replace(/\\(['"\\`])/g, '$1').replace(/\\n/g, '\n');
@@ -75,5 +76,10 @@ test('t: English as it is written, another language from its table', () => {
     assert.equal(t('  (first to {0})', 2), '  (na 2 vítězná kola)');
     assert.equal(t('  (first to {0})', 5), '  (na 5 vítězných kol)');
     assert.equal(t('No such sentence {0}', 'x'), 'No such sentence x');
+    useLanguage('de');
+    assert.equal(t('Team {0}', 3), 'Team 3');
+    assert.equal(t('{0} of {1}', 2, 6), '2 von 6');
+    assert.equal(t('after {0} turns', 1), 'nach 1 Zug');
+    assert.equal(t('after {0} turns', 4), 'nach 4 Zügen');
   } finally { useLanguage('en'); }
 });

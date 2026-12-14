@@ -17,12 +17,13 @@ import { renderRoster } from './roster';
 import { mountTerrain } from './terrain';
 import { mountSchemeInfo } from './schemeinfo';
 import { setNameCodePage, toStock, withMe, type Match } from './gamedat';
-import { buildGame, dataUrl, fetchManifest, fileOf, findFile, folderLanguage, hasTemplate, languageFile, levelsOf, prepareMatch, readRound, rulesTimes, schemesOf, voiceFilesOf, voicesOf, writeRound, type Manifest } from './prepare';
+import { buildGame, dataUrl, fetchManifest, fileOf, findFile, folderLanguage, gameLanguage, hasTemplate, levelsOf, prepareMatch, readRound, rulesTimes, schemesOf, voiceFilesOf, voicesOf, writeRound, type Manifest } from './prepare';
 import { fromBase64, mountOnline, netMatch, toBase64, type Online, type Start } from './online';
 import { afterRound, newSession, score, type Session } from './session';
 import type { RoundStats } from './stats';
 import { tracksOf } from './music';
-import { LANGS, chooseLanguage, language, t, translatePage } from './i18n';
+import { language, t, translatePage } from './i18n';
+import { mountLanguagePicker } from './langpick';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const q = new URLSearchParams(location.search);
@@ -108,15 +109,8 @@ let busy = false;
  *  body[data-view]: home, local, rooms, new, room. */
 let place: 'home' | 'local' | 'online' = 'home';
 const backBtn = $<HTMLButtonElement>('back');
-/** the page's languages (i18n.ts): choosing another loads the page anew, so not in a room or a match */
-const langBox = $('lang');
-for (const l of LANGS) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = l.name; b.lang = l.code;
-  b.setAttribute('aria-pressed', String(l.code === language()));
-  b.addEventListener('click', () => chooseLanguage(l.code));
-  langBox.append(b);
-}
+/** the page's languages (i18n.ts, langpick.ts): choosing another loads the page anew, so not in a room or a match */
+const langPick = mountLanguagePicker($('lang'));
 const viewNow = () => place === 'online' ? online?.view() ?? 'rooms' : place;
 function go(to: 'home' | 'local' | 'online'): boolean {
   if (busy || session || !online) return false;
@@ -139,7 +133,7 @@ function refresh() {
   endBtn.hidden = !session || place === 'online' && !(inRoom && !guest);
   backBtn.disabled = busy || !!session;
   backBtn.textContent = v === 'new' ? t('← Back to the rooms') : t('← Back');
-  for (const b of langBox.querySelectorAll('button')) b.disabled = busy || !!session || inRoom;    // it loads the page anew
+  langPick.disable(busy || !!session || inRoom);        // it loads the page anew
 }
 $('go-local').addEventListener('click', () => go('local'));
 $('go-online').addEventListener('click', () => go('online'));
@@ -345,8 +339,8 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
     const env: Record<string, string> = {};
     const display = menu.state().display;
     if (display.screen === 'original') env.W2_MODULES = '0';      // the game as it was: no W2-Plus module is loaded
-    // the game's own sentences in the page's language, when the game folder has them (runtime/w2/w2_lang.c)
-    if (language() !== 'en' && languageFile(folder, language())) env.W2_LANG = language();
+    // the game's own sentences in the page's language: the game folder's, else the page's (prepare.ts)
+    if (language() !== 'en' && await gameLanguage(folder, language(), log)) env.W2_LANG = language();
     canvas.classList.toggle('smooth', display.smooth);
     for (const e of q.getAll('env')) { const i = e.indexOf('='); if (i > 0) env[e.slice(0, i)] = e.slice(i + 1); }
     stage.hidden = false; start.hidden = true;
