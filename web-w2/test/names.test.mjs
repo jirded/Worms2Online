@@ -1,4 +1,4 @@
-// node --test web-w2/test/*.test.mjs   (dev/pagetest.sh)
+// node --test web-w2/test/*.test.mjs
 // The random names of worms (web-w2/src/names.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';

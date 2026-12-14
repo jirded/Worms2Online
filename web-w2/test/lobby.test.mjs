@@ -1,4 +1,4 @@
-// node --test web-w2/test/*.test.mjs   (dev/pagetest.sh)
+// node --test web-w2/test/*.test.mjs
 // The lobby's rooms (web-w2/lobby.mjs), without sockets: each "page" is a list of what it was sent.
 import test from 'node:test';
 import assert from 'node:assert/strict';

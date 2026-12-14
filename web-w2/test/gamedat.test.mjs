@@ -1,4 +1,4 @@
-// node --test web-w2/test/*.test.mjs   (dev/pagetest.sh)
+// node --test web-w2/test/*.test.mjs
 // game.dat as the page writes it.  The files here are made up: the game's own never enter the repository.
 import test from 'node:test';
 import assert from 'node:assert/strict';

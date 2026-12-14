@@ -1,0 +1,9 @@
+# Caddy in front of the Node server (deploy/README.md): HTTPS with a certificate it gets and renews by itself, and
+# everything else handed on, the WebSockets of the lobby and the relay too.  Put the site's name in place of
+# worms.example (the same name as W2_SITE in /srv/worms2/env) and copy this to /etc/caddy/Caddyfile.
+worms.example {
+	# the page's files and the manifest compress well; the module comes compressed from the server already
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8095
+}

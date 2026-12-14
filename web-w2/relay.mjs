@@ -33,22 +33,30 @@ function frame(kind, ...parts) {
 
 export const MAX_FRAME = 16384, MAX_MEMBERS = 16;
 
-export function createRelay({ log = () => {} } = {}) {
+/** `roomOk(name)`: whether a room of that name may be made (the public server: only the names the lobby's pages
+ *  make up); `maxRooms`; `rate`: frames a second a member may send (twice that in a burst): a game sends some
+ *  twenty, and a member that floods is dropped. */
+export function createRelay({ log = () => {}, roomOk = () => true, maxRooms = 500, rate = 200 } = {}) {
   /** room name -> { members: Map<id, member>, next: number, host: id | 0 } */
   const rooms = new Map();
 
   /** a new connection: give it the way to send a frame to it and to close it; hand it the frames that come */
   function attach(send, close) {
     const me = { send, close, room: null, name: null, id: 0, frames: 0, bytes: 0 };
+    let tokens = 2 * rate, last = Date.now();
     const others = () => [...me.room.members.values()].filter(m => m !== me);
 
     function onFrame(b) {
       if (!b.length || b.length > MAX_FRAME) return close();
+      const now = Date.now();
+      tokens = Math.min(2 * rate, tokens + (now - last) * rate / 1000) - 1; last = now;
+      if (tokens < 0) { log(`member ${me.id}${me.room ? ` of "${me.room.name}"` : ''}: too many frames, dropped`); return close(); }
       const kind = String.fromCharCode(b[0]);
       if (kind === 'J') {
         if (me.room || b.length < 3) return close();
         const name = cstr(b, 2).slice(0, 63) || 'worms2';
         let room = rooms.get(name);
+        if (!room && (!roomOk(name) || rooms.size >= maxRooms)) { log(`room "${name}" is not made (${rooms.size} rooms)`); return close(); }
         if (!room) rooms.set(name, room = { name, members: new Map(), next: 1, host: 0 });
         if (room.members.size >= MAX_MEMBERS) { log(`room "${name}" is full`); return close(); }
         me.room = room; me.id = room.next++;

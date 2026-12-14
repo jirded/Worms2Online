@@ -17,8 +17,9 @@ against the computer plays from the menu to the winner.
 Checked mostly in a headless Chrome and for the first minute of a match only.
 The picture can be the size of your screen with zooming (W2-Plus's `wkReSolution.dll`, translated like the game),
 and the computer can play its turns without its thinking pauses.
-Not there yet: new random terrain, the network.
-See [dev/NOTES.md](dev/NOTES.md).
+Online play: the page has a public list of rooms (with a password or without, an invitation link), and the game's
+own network play runs between the browsers through the server's relay. Checked between two browsers on one machine.
+Not there yet: new random terrain.
 
 ## What you need
 
@@ -62,13 +63,14 @@ mouse); **Home** opens the page's bar (full screen, frame rate, quit).
 
 - **`tools/`:** a Python lifter (Capstone) turns every function of `worms2.exe` into C.
 - **`runtime/`:** Windows, DirectSound and the rest, reimplemented. `runtime/w2/` holds what Worms 2 needs on top
-  (DirectDraw in software, its extra Win32 calls; DirectPlay to come), `runtime/w2_web/` the browser entry point
+  (DirectDraw in software, its extra Win32 calls, DirectPlay over a relay), `runtime/w2_web/` the browser entry point
   and the screen for the page, `runtime/web/` the browser audio and input, `runtime/linux/` the native headless
   entry point.
 - **`web/`:** the shared host of the page (the game's threads as workers on one shared memory, audio, input).
 - **`web-w2/`:** the page (the match menu, which writes the game's `data\game.dat`; the game's picture on a
-  canvas) and the local server. `node --test web-w2/test/*.test.mjs` runs its unit tests.
-- **`dev/`:** development notes and scripts.
+  canvas; the rooms of online play) and the server (with the lobby and the relay of network matches).
+  `node --test web-w2/test/*.test.mjs` runs its unit tests.
+- **`deploy/`:** running it on a server of one's own: [deploy/README.md](deploy/README.md).
 
 ## Credits
 

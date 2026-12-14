@@ -1,0 +1,30 @@
+# The site's server as a service (deploy/README.md): copy to /etc/systemd/system/worms2-web.service, then
+#   systemctl daemon-reload && systemctl enable --now worms2-web
+# /srv/worms2/env holds the site's own two lines (it is not in the repository):
+#   W2_SITE=worms.example
+#   W2_CONTACT=legal@worms.example
+[Unit]
+Description=Worms 2 web: the page, the game's data, the lobby and the relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=worms2
+Group=worms2
+EnvironmentFile=/srv/worms2/env
+WorkingDirectory=/srv/worms2/app
+ExecStart=/usr/bin/node web-w2/server.mjs --data /srv/worms2/game --port 8095 --host 127.0.0.1 --public --behind-proxy --site ${W2_SITE} --contact ${W2_CONTACT}
+Restart=always
+RestartSec=2
+# it reads its files and listens on one local port: nothing else is its business
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadOnlyPaths=/srv/worms2
+MemoryMax=1G
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

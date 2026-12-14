@@ -260,3 +260,6 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .actions { margin-top: 12px; text-align: right; }
 .actions button { padding: 7px 16px; color: var(--text); background: transparent; border: 1px solid var(--edge); border-radius: 6px; }
 .actions button:hover { border-color: var(--edge-strong); }
+
+#water a { color: inherit; text-underline-offset: 3px; }
+#rights[hidden] { display: none; }

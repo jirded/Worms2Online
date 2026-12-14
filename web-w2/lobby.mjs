@@ -102,8 +102,12 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
       listChanged();
     }
 
+    let tokens = 60, last = Date.now();                   // 30 messages a second, 60 in a burst: more is no page of ours
     function onMessage(m) {
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return close();
+      const now = Date.now();
+      tokens = Math.min(60, tokens + (now - last) * 0.03) - 1; last = now;
+      if (tokens < 0) return close();
       const room = me.room;
       switch (m.t) {
       case 'list':

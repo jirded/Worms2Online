@@ -36,14 +36,32 @@ function log(s: string) {
   pending.push(`${pageId} ${line}`);
   if (!flushTimer) flushTimer = window.setTimeout(flush, 500);
 }
+/** whether the server takes the page's log lines: the local one does (it says so in /server.json), the public
+ *  site's does not, and there no line leaves the browser (the log dialog still has them).  Not known yet: kept. */
+let serverLog: boolean | null = null;
 function flush() {
   flushTimer = 0;
+  if (serverLog === false) { pending = []; return; }
+  if (serverLog === null) { if (pending.length > 3000) pending.splice(0, 1000); return; }
   if (!pending.length) return;
   const body = pending.join('\n'); pending = [];
   void fetch('/log', { method: 'POST', body, keepalive: true }).catch(() => { /* no server log: the page's is enough */ });
 }
+void fetch('/server.json').then(r => r.ok ? r.json() : null).catch(() => null).then((s: { log?: boolean; contact?: string } | null) => {
+  serverLog = !!s?.log;
+  flush();
+  // where rights holders write to, when the server names an address
+  const contact = typeof s?.contact === 'string' ? s.contact.trim() : '';
+  if (contact) {
+    const a = document.getElementById('rights-contact') as HTMLAnchorElement;
+    a.textContent = contact;
+    a.href = /^[^@\s]+@[^@\s]+$/.test(contact) ? `mailto:${contact}` : '#';
+    document.getElementById('rights')!.hidden = false;
+  }
+});
 window.addEventListener('error', e => log(`[page] error: ${e.message} (${e.filename}:${e.lineno})`));
 window.addEventListener('unhandledrejection', e => log(`[page] unhandled: ${e.reason}`));
+document.addEventListener('securitypolicyviolation', e => log(`[page] not allowed by the page's policy: ${e.violatedDirective} ${e.blockedURI} (${e.sourceFile ?? ''}:${e.lineNumber})`));
 
 // ---- start page
 const playBtn = $<HTMLButtonElement>('play'), status = $('status'), stage = $('stage'), start = $('start');

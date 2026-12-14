@@ -1,0 +1,39 @@
+#!/bin/bash
+# A clean copy of the game folder for the public server: only what the game and the page read, none of the
+# install's other programs and none of its owner's own files.
+#
+#   deploy/game_copy.sh [<game folder> [<copy>]]
+#       default: ../games/worms2 -> ../games/worms2-public (both beside the repository, never in it)
+#
+# Taken:  worms2.exe (the game reads its own headers), wkReSolution.dll (W2-Plus's module, run with the game),
+#         Data/Filter.FTR, Data/Gfx, Data/LEVEL, Data/Water, Data/Wav (the game's pictures, terrain and water
+#         themes, sounds and voices), Data/land.dat (the terrain of "the original game's last terrain"),
+#         Levels/ (the ready-made terrains), Options/ and Weapons/ (the schemes), music/.
+# Left:   Data/game.dat, session.dat, stats.dat, thumbs.dat, preview.dat (the owner's last match: team and worm
+#         names), Saves/, Teams/, the videos, the manual, frontend.exe and every other program and library, the
+#         .ini files, logs.  Without Data/game.dat the page makes its match from the schemes alone.
+# The copy keeps the files' times: the page's cache knows a file by its size and time.
+set -e
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="${1:-$ROOT/../games/worms2}"; DST="${2:-$ROOT/../games/worms2-public}"
+[ -f "$SRC/worms2.exe" ] || { echo "no worms2.exe in $SRC"; exit 1; }
+case "$(cd "$SRC" && pwd)/" in "$ROOT"/*) echo "the game folder must not be inside the repository"; exit 1;; esac
+mkdir -p "$DST"
+case "$(cd "$DST" && pwd)/" in "$ROOT"/*) echo "the copy must not be inside the repository"; exit 1;; esac
+# names as the install writes them, whatever their case (rsync's filters are case sensitive)
+find_ci() { (cd "$SRC" && find . -maxdepth "$1" -iname "$2" -path "$3" | sed 's|^\./||' | head -1); }
+INC=()
+for n in worms2.exe wkReSolution.dll; do f="$(find_ci 1 "$n" '*')"; [ -n "$f" ] && INC+=("--include=/$f") || { echo "missing: $n"; exit 1; }; done
+D="$(find_ci 1 Data '*')"; [ -n "$D" ] || { echo "missing: Data"; exit 1; }
+INC+=("--include=/$D/")
+for n in Filter.FTR land.dat; do f="$(cd "$SRC/$D" && find . -maxdepth 1 -iname "$n" | sed 's|^\./||' | head -1)"; [ -n "$f" ] && INC+=("--include=/$D/$f") || { echo "missing: $D/$n"; exit 1; }; done
+for n in Gfx LEVEL Water Wav; do f="$(cd "$SRC/$D" && find . -maxdepth 1 -iname "$n" | sed 's|^\./||' | head -1)"; [ -n "$f" ] && INC+=("--include=/$D/$f/***") || { echo "missing: $D/$n"; exit 1; }; done
+for n in Levels Options Weapons music; do f="$(find_ci 1 "$n" '*')"; [ -n "$f" ] && INC+=("--include=/$f/***") || echo "not there (the page does without): $n"; done
+rsync -a --delete --delete-excluded --prune-empty-dirs --exclude='.*' --exclude='*.ini' --exclude='*.log' --exclude='Thumbs.db' "${INC[@]}" --exclude='*' "$SRC/" "$DST/"
+chmod -R a+rX,go-w "$DST" 2>/dev/null || true
+echo "the copy: $DST"
+echo "  $(find "$DST" -type f | wc -l) files, $(du -sm "$DST" | cut -f1) MB"
+du -sm "$DST"/* "$DST/$D"/* 2>/dev/null | sort -rn | head -12 | sed 's/^/  /'
+# nothing of the owner's may be in it
+bad="$(cd "$DST" && find . -iname 'game.dat' -o -iname 'session.dat' -o -iname 'stats.dat' -o -iname '*.st1' -o -ipath './Saves/*' -o -ipath './Teams/*' | head -5)"
+[ -z "$bad" ] || { echo "IN THE COPY BUT NOT MEANT TO BE:"; echo "$bad"; exit 1; }

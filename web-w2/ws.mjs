@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 
 /** Answers the upgrade and returns the connection, or null when the request is not a WebSocket's.
  *  onMessage(data: Buffer, isText), onClose() once; `max`: the largest message taken (a larger one closes). */
-export function acceptWs(req, socket, head, { max = 65536, onMessage, onClose }) {
+export function acceptWs(req, socket, head, { max = 65536, onMessage, onClose, keepAlive = 30 }) {
   const key = req.headers['sec-websocket-key'];
   if (!key || String(req.headers.upgrade).toLowerCase() !== 'websocket') { socket.destroy(); return null; }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
@@ -23,8 +23,17 @@ export function acceptWs(req, socket, head, { max = 65536, onMessage, onClose })
     socket.write(Buffer.concat([h, payload]));
   };
   const close = () => { if (open) { open = false; try { put(8, Buffer.alloc(0)); } catch { /* gone already */ } socket.end(); } };
+  // A page that vanished without a word (a laptop's lid, a train's tunnel) is still "there" for hours: a ping
+  // every `keepAlive` seconds, which a browser answers by itself, and out with whoever was silent for 2.5 of them.
+  let heard = Date.now();
+  const beat = keepAlive > 0 ? setInterval(() => {
+    if (Date.now() - heard > 2500 * keepAlive) { open = false; socket.destroy(); }
+    else if (open) try { put(9, Buffer.alloc(0)); } catch { /* gone already */ }
+  }, 1000 * keepAlive) : null;
+  beat?.unref?.();
   socket.on('data', d => {
     buf = buf.length ? Buffer.concat([buf, d]) : d;
+    heard = Date.now();
     while (open && buf.length >= 2) {
       const fin = buf[0] & 0x80, op = buf[0] & 0x0f, masked = buf[1] & 0x80;
       let n = buf[1] & 0x7f, at = 2;
@@ -46,6 +55,6 @@ export function acceptWs(req, socket, head, { max = 65536, onMessage, onClose })
   });
   socket.on('error', () => {});
   socket.on('end', () => socket.destroy());        // an HTTP server's sockets stay half open: the other side has gone
-  socket.on('close', () => { open = false; onClose(); });
+  socket.on('close', () => { open = false; if (beat) clearInterval(beat); onClose(); });
   return { send(data) { if (open) typeof data === 'string' ? put(1, Buffer.from(data, 'utf8')) : put(2, data); }, close };
 }
