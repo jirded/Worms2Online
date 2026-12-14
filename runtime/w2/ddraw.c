@@ -99,6 +99,15 @@ __attribute__((weak)) void w2_fb_present(const uint8_t *pix, int w, int h, int p
     (void)pix; (void)w; (void)h; (void)pitch; (void)bpp; (void)pal; }
 void vclock_tick(void); void watchdog_on_present(void);
 long metal_frames(void){ return (long)g_frames; }     /* the runtime's frame count (keyboard.c, the logs) */
+/* win32.c's clock moves with the frames, and without frames only creeps.  Before the first frame there is
+ * nothing to pace: a network game waits there for its connection and its players in loops that count the
+ * clock's 20 ms (0x4339c0: the network object's tick, which looks for the players every 100 ticks), and with
+ * the creeping clock those 2 s took 16 in the browser.  So until the first frame the clock is the real one.
+ * And in a network game throughout: after loading, a machine waits for the others in a loop that shows no
+ * frame either, its messages paced by the same 20 ms; with the creeping clock it sent each one ten times in a
+ * burst now and then, and the page that had loaded first never got out of its loading picture. */
+int w2_dplay_open(void);                              /* dplay.c */
+int vclock_stall_runs_real(void){ return g_frames == 0 || w2_dplay_open(); }
 /* the screen's size for GetSystemMetrics and the page's mouse mapping (runtime/web/input_web.c) */
 void metal_game_size(unsigned *w, unsigned *h){ if (w) *w = g_mode_w; if (h) *h = g_mode_h; }
 

@@ -7,7 +7,7 @@ import { SAVE_DIR } from './game';
 import { blankGame, cleanSpeech, toStock, writeMatch } from './gamedat';
 import { applyScheme, parseOpt, parseWep, timesOf } from './scheme';
 import { parseStats, type RoundStats } from './stats';
-import { optionsIni, resolutionIni, sizesOf } from './display';
+import { optionsIni, resolutionIni, sizesOf, type DisplayState } from './display';
 import { viewportPixels, type Level, type MenuState } from './menu';
 
 export interface Manifest { files: ({ p: string; s: number; m: number } | { p: string; d: 1 })[] }
@@ -99,27 +99,39 @@ export async function readRound(log: (s: string) => void): Promise<RoundStats | 
   }
 }
 
-/** writes what the game is to play: one round of the match, `wins` being the rounds each team has won so far.
- *  Throws with a sentence for the player when it cannot. */
-export async function prepareMatch(m: Manifest, s: MenuState, log: (s: string) => void, wins: number[] = []): Promise<void> {
+/** the game.dat of one round of the menu's match: the scheme's files over the game folder's game.dat (or over
+ *  nothing, when it has none), then the match.  Throws with a sentence for the player when it cannot. */
+export async function buildGame(m: Manifest, s: MenuState, wins: number[], seed: number): Promise<Uint8Array> {
   const tpl = findFile(m, 'data/game.dat');
   if (!tpl && !(s.rules && s.weapons)) throw new Error('Your game folder has no rules or no weapons to play with (Options/*.opt, Weapons/*.wep), and no Data/game.dat to take them from.');
-  // the scheme: the chosen files' over the game folder's game.dat (or over nothing, when it has none)
   const stock = tpl ? toStock(await fileOf(tpl)) : blankGame();
   applyScheme(stock, s.rules ? parseOpt(await fileOf(s.rules)) : null, s.weapons ? parseWep(await fileOf(s.weapons)) : null);
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  await writeSave('data/game.dat', writeMatch(stock, s.match, seed, undefined, wins, s.display.background));
+  return writeMatch(stock, s.match, seed, undefined, wins, s.display.background);
+}
+/** writes a round's files into the save folder: its game.dat, the terrain (`level`: a file of the game folder,
+ *  '' for the folder's own Data/land.dat) and this machine's picture settings.  In a network match the game.dat
+ *  and the level are the host's, and `display.fastCpu` too (how the computer plays must not differ). */
+export async function writeRound(game: Uint8Array, level: string, display: DisplayState, log: (s: string) => void): Promise<void> {
+  await writeSave('data/game.dat', game);
   await removeSave('data/stats.dat');                    // the last round's: this round writes its own
-  if (s.level) {
-    const land = await fileOf(s.level);
-    if (!(land[0] === 0x4c && land[1] === 0x4e && land[2] === 0x44 && land[3] === 0x1a)) throw new Error(`${s.level} is not a terrain file.`);
+  if (level) {
+    const land = await fileOf(level);
+    if (!(land[0] === 0x4c && land[1] === 0x4e && land[2] === 0x44 && land[3] === 0x1a)) throw new Error(`${level} is not a terrain file.`);
     await writeSave('data/land.dat', land);
   } else await removeSave('data/land.dat');
   // the picture: the modules' settings (the save folder's files are read before the game folder's)
   const ascii = (t: string) => Uint8Array.from(t, ch => ch.charCodeAt(0));
-  const sizes = sizesOf(s.display.screen, ...viewportPixels());
-  if (sizes) await writeSave('ReSolution.ini', ascii(resolutionIni(sizes, s.display.zoom))); else await removeSave('ReSolution.ini');
-  await writeSave('ExtendedOptions.ini', ascii(optionsIni(s.display)));
-  log(`[page] picture: ${sizes ? `${sizes.w}x${sizes.h}, a cavern ${sizes.cavernW}x${sizes.cavernH}, zooming ${s.display.zoom ? 'on' : 'off'}` : 'the original 640x480'}, background ${s.display.background}, blood ${s.display.blood ? 'on' : 'off'}, the computer ${s.display.fastCpu ? 'fast' : 'as it was'}`);
-  log(`[page] match written:${s.match.teams.map(t => `${t.name} (${t.control}${t.speech ? `, voices ${t.speech}` : ''})`).join(' v ')}, ${s.match.wormsPerTeam} worms of ${s.match.energy}, turns of ${s.match.turnTime} s, terrain ${s.level || 'the game folder\'s own'}, rules ${s.rules || 'the game.dat\'s'}, weapons ${s.weapons || 'the game.dat\'s'}`);
+  const sizes = sizesOf(display.screen, ...viewportPixels());
+  if (sizes) await writeSave('ReSolution.ini', ascii(resolutionIni(sizes, display.zoom))); else await removeSave('ReSolution.ini');
+  await writeSave('ExtendedOptions.ini', ascii(optionsIni(display)));
+  log(`[page] picture: ${sizes ? `${sizes.w}x${sizes.h}, a cavern ${sizes.cavernW}x${sizes.cavernH}, zooming ${display.zoom ? 'on' : 'off'}` : 'the original 640x480'}, background ${game[0xccf]}, blood ${display.blood ? 'on' : 'off'}, the computer ${display.fastCpu ? 'fast' : 'as it was'}`);
+}
+
+/** writes what the game is to play: one round of the match, `wins` being the rounds each team has won so far.
+ *  `seed`: the random seed, for a network match (every machine's file must have the same); else one is drawn.
+ *  Throws with a sentence for the player when it cannot. */
+export async function prepareMatch(m: Manifest, s: MenuState, log: (s: string) => void, wins: number[] = [], seed = crypto.getRandomValues(new Uint32Array(1))[0]): Promise<void> {
+  await writeRound(await buildGame(m, s, wins, seed), s.level, s.display, log);
+  if (s.match.net) log(`[page] a network match: ${s.match.net.players.map((p, i) => `${p.name}${i === s.match.net!.me ? ' (this machine)' : ''}`).join(', ')}; the room "${s.match.net.players[0].address ?? ''}", seed ${seed}`);
+  log(`[page] match written:${s.match.teams.map(t => `${t.name} (${t.control}${s.match.net && t.control === 'human' ? ` of player ${t.player ?? 0}` : ''}${t.speech ? `, voices ${t.speech}` : ''})`).join(' v ')}, ${s.match.wormsPerTeam} worms of ${s.match.energy}, turns of ${s.match.turnTime} s, terrain ${s.level || 'the game folder\'s own'}, rules ${s.rules || 'the game.dat\'s'}, weapons ${s.weapons || 'the game.dat\'s'}`);
 }

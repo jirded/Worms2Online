@@ -3,6 +3,11 @@
 // URL options (development):
 //   ?env=NAME=value   a runtime variable for the game (repeatable), e.g. COMTRACE=1, NFSU2_KEY_LOG=1
 //   ?wasm=/other.wasm another module
+//   ?net=room:me:Anna,Bob   a network match without a lobby: the relay's room, which of the players this page
+//                     is (0: the host), the players' names in order.  Every page must have the same menu; team i
+//                     is a person's, played by player i modulo the players; the seed comes from the room's name.
+//                     Two pages of ONE browser profile share the save folder (OPFS) and would write over each
+//                     other's game.dat: use two profiles (dev/chrome_test.mjs makes its own each time).
 // While a game runs: Home opens the page's bar (full screen, frame rate, quit).
 // Every log line also goes to the server (POST /log), which appends it to out/web-w2-browser.log.
 import { startGame, type RunningGame } from './game';
@@ -11,8 +16,9 @@ import { mountLandscape, mountStars } from './landscape';
 import { renderRoster } from './roster';
 import { mountTerrain } from './terrain';
 import { mountSchemeInfo } from './schemeinfo';
-import { toStock } from './gamedat';
-import { dataUrl, fetchManifest, fileOf, findFile, hasTemplate, levelsOf, prepareMatch, readRound, rulesTimes, schemesOf, voiceFilesOf, voicesOf, type Manifest } from './prepare';
+import { toStock, withMe, type Match } from './gamedat';
+import { buildGame, dataUrl, fetchManifest, fileOf, findFile, hasTemplate, levelsOf, prepareMatch, readRound, rulesTimes, schemesOf, voiceFilesOf, voicesOf, writeRound, type Manifest } from './prepare';
+import { fromBase64, mountOnline, netMatch, toBase64, type Online, type Start } from './online';
 import { afterRound, newSession, score, type Session } from './session';
 import type { RoundStats } from './stats';
 import { tracksOf } from './music';
@@ -74,11 +80,44 @@ function showResult(title: string, text: string, r: RoundStats | null) {
   });
   $('result-table').hidden = !rows.childElementCount;
 }
+/** a game is being started or runs: Play is not to be pressed */
+let busy = false;
+/** What the start page shows (the user, 2026-12-14): first the choice of a local or an online game; then the
+ *  local game's menu as it always was, or online: the list of rooms alone, from it a new room with everything
+ *  it can be set to, or a room joined (online.ts has those three).  style.css shows what belongs to each by
+ *  body[data-view]: home, local, rooms, new, room. */
+let place: 'home' | 'local' | 'online' = 'home';
+const backBtn = $<HTMLButtonElement>('back');
+const viewNow = () => place === 'online' ? online?.view() ?? 'rooms' : place;
+function go(to: 'home' | 'local' | 'online'): boolean {
+  if (busy || session || !online) return false;
+  if (!online.show(to === 'online' ? 'rooms' : 'off')) return false;      // in a room: it is left first
+  place = to;
+  refresh(); ready();
+  window.scrollTo({ top: 0 });
+  return true;
+}
+/** The page's view and the big button as things are now.  Online, Play is the host's of a room alone; whoever
+ *  joined has "Ready" there instead (the host can start only when everybody has pressed it: online.ts), and
+ *  takes it back with the same button. */
+function refresh() {
+  const v = viewNow(), inRoom = place === 'online' && !!online?.inRoom(), guest = inRoom && !online!.isHost();
+  document.body.dataset.view = v;
+  const saysReady = guest && !session;
+  playBtn.disabled = busy || place === 'home' || (place === 'online' && !inRoom) || (guest && !!session);
+  playBtn.textContent = saysReady ? (online!.ready() ? 'Not ready' : 'Ready') : session ? `Play round ${session.round}` : 'Play';
+  playBtn.classList.toggle('isready', saysReady && online!.ready());
+  endBtn.hidden = !session || place === 'online' && !(inRoom && !guest);
+  backBtn.disabled = busy || !!session;
+  backBtn.textContent = v === 'new' ? '← Back to the rooms' : '← Back';
+}
+$('go-local').addEventListener('click', () => go('local'));
+$('go-online').addEventListener('click', () => go('online'));
+backBtn.addEventListener('click', () => { if (viewNow() === 'new') online?.show('rooms'); else go('home'); });
 function setSession(s: Session | null) {
   session = s;
   menu.lock(!!s);
-  playBtn.textContent = s ? `Play round ${s.round}` : 'Play';
-  endBtn.hidden = !s;
+  refresh();
 }
 /** a round has ended with the game's own exit: count it and say what comes next */
 async function roundOver() {
@@ -91,7 +130,8 @@ async function roundOver() {
 
 // ---- the match menu; the game folder's list (for the terrains and the template of game.dat) comes from the server
 const roster = $('roster');
-const menu = mountMenu($('match'), () => { renderRoster(roster, menu.state()); showTerrain(); schemeInfo.show(menu.state().rules, menu.state().weapons); if (!game && !playBtn.disabled) ready(); });
+let online: Online | null = null;      // mounted below, once the menu is there
+const menu = mountMenu($('match'), () => { renderRoster(roster, menu.state()); showTerrain(); schemeInfo.show(menu.state().rules, menu.state().weapons); online?.menuChanged(); if (!game && !busy) ready(); });
 renderRoster(roster, menu.state());
 /** The menu's "hear these voices": plays one of the bank's own samples, another one each time (the one before
  *  is stopped).  The page plays the game folder's .wav file itself; the game is not running. */
@@ -111,10 +151,15 @@ function hearVoices(files: Map<string, string[]>) {
 /** the picture of the terrain the menu has chosen: a ready-made one, or the game folder's own Data/land.dat */
 const terrain = mountTerrain(fileOf, log);
 let folder: { m: Manifest; levels: ReturnType<typeof levelsOf> } | null = null;
+/** what a terrain is called: a ready-made one by its group and name, '' the game folder's own */
+function terrainName(level: string): string {
+  const known = folder?.levels.find(l => l.path === level);
+  return known ? `${known.group}: ${known.name}` : level ? level.replace(/^.*\//, '').replace(/\.dat$/i, '') : LAST_TERRAIN;
+}
 function showTerrain() {
   if (!folder) return;
   const level = menu.state().level, known = folder.levels.find(l => l.path === level);
-  terrain.show(known ? known.path : findFile(folder.m, 'data/land.dat'), known ? `${known.group}: ${known.name}` : LAST_TERRAIN);
+  terrain.show(known ? known.path : findFile(folder.m, 'data/land.dat'), terrainName(known ? level : ''));
 }
 /** what the chosen rules and weapons are, in words (the game folder's game.dat is read only when the folder has
  *  no rules or weapons files to choose from) */
@@ -130,19 +175,34 @@ function gameFolder(): Promise<Manifest> {
     folder = { m, levels: levelsOf(m) };
     menu.setLevels(folder.levels);
     showTerrain();
-    menu.setVoices(voicesOf(m), hearVoices(voiceFilesOf(m)));
+    const hear = hearVoices(voiceFilesOf(m));
+    menu.setVoices(voicesOf(m), hear);
+    online?.setVoices(voicesOf(m), hear);
+    online?.refresh();                                    // the list of rooms names their terrains
     const s = schemesOf(m);
     menu.setSchemes(s.rules, s.weapons, hasTemplate(m), rulesTimes);
     schemeInfo.setLists({ rules: s.rules, weapons: s.weapons, hasLast: hasTemplate(m) });
     schemeInfo.show(menu.state().rules, menu.state().weapons);
-    if (!game && !playBtn.disabled) ready();
+    if (!game && !busy) ready();
     return m;
   }, e => { manifest = null; throw e; });
 }
 /** the line under Play while nothing runs: what stops a match, or Ready */
 function ready() {
-  const why = problem() ?? menu.problem();
-  if (why) say(why, 'bad'); else say('Ready.');
+  // in a room, what the room waits for comes before what the match lacks (alone in it, the host has one team)
+  const page = problem(), room = online?.problem() ?? null, match = menu.problem();
+  if (page) say(page, 'bad'); else if (room) say(room); else if (match) say(match, 'bad'); else say(session ? 'Ready for the next round.' : 'Ready.');
+}
+
+/** ?net=room:me:names (development): the menu's match as a network match, and its seed */
+function devNet(match: Match): { match: Match; seed: number } | null {
+  const v = q.get('net');
+  if (!v) return null;
+  const [room = '', me = '0', names = ''] = v.split(':');
+  const players = names.split(',').filter(Boolean).map((name, i) => ({ name, address: i ? '' : room }));
+  let seed = 2166136261;
+  for (const ch of room) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+  return { seed: seed >>> 0, match: { ...match, teams: match.teams.map((t, i) => ({ ...t, control: 'human' as const, player: i % Math.max(1, players.length) })), net: { players, me: +me } } };
 }
 
 /** The whole page full screen (the stage covers the viewport, so the game does).  Escape is asked for the page
@@ -163,12 +223,71 @@ async function enterFullscreen() {
   } catch (e) { log(`[page] full screen: ${e}`); }
 }
 
+/** Play: a match at this computer, or in a room of the lobby the host's word that everybody plays */
 async function play() {
-  if (game) return;
-  const why = problem() ?? menu.problem();
+  if (game || busy) return;
+  if (place === 'online' && online?.inRoom() && !online.isHost()) {       // whoever joined: ready, or not after all
+    if (!session) online.setReady(!online.ready());
+    return;
+  }
+  const why = problem() ?? online?.problem() ?? menu.problem();
   if (why) { say(why, 'bad'); return; }
-  playBtn.disabled = true;
-  // inside the click: the sound may start
+  if (place === 'online') return hostStart();
+  await run(async folder => {
+    if (!session) setSession(newSession(menu.state().match));
+    const net = devNet(menu.state().match);
+    await prepareMatch(folder, net ? { ...menu.state(), match: net.match } : menu.state(), log, session!.wins, net?.seed);
+  }, q.has('net'));
+}
+
+// ---- a round in a room of the lobby (online.ts).  The host's page makes the round's game.dat and sends it; the
+// lobby hands it to every page of the room, the host's too, and each starts its game with it.
+let startTimer = 0;
+/** resolves when the page is done with the game before (its result read and shown) */
+let settled: Promise<void> = Promise.resolve();
+async function hostStart() {
+  if (!online) return;
+  busy = true; refresh();
+  say('Setting up the match…', 'busy');
+  try {
+    const folder = await gameFolder(), st = menu.state(), players = online.players();
+    const s = session ?? newSession(st.match);
+    const game = await buildGame(folder, { ...st, match: netMatch(st.match, players, online.gameRoom()) }, s.wins, crypto.getRandomValues(new Uint32Array(1))[0]);
+    online.start({ game: toBase64(game), level: st.level, players: players.map(p => p.id), fastCpu: st.display.fastCpu, session: s });
+    startTimer = window.setTimeout(() => { if (busy && !game) { busy = false; refresh(); say('The room did not answer. Try again.', 'bad'); } }, 8000);
+  } catch (e) {
+    log(`[page] ${e}`);
+    busy = false; refresh();
+    say(String(e instanceof Error ? e.message : e), 'bad');
+  }
+}
+async function roomRound(start: Start) {
+  if (!online) return;
+  clearTimeout(startTimer);
+  await settled;
+  const me = start.players.indexOf(online.me());
+  if (me < 0) { say('A round is being played without you: you have no team in it.'); return; }
+  log(`[page] a round of the room: this page is player ${me} of ${start.players.length}`);
+  await run(async () => {
+    setSession(structuredClone(start.session));
+    await writeRound(withMe(fromBase64(start.game), me), start.level, { ...menu.state().display, fastCpu: start.fastCpu }, log);
+  }, true);
+}
+/** the host has ended the room's match, or the room is left: no round is coming */
+let idleAsked = false;
+function roomIdle() {
+  idleAsked = true;
+  if (game || busy) return;                       // a round still runs here: when it is over
+  idleAsked = false;
+  if (session) { setSession(null); ready(); }
+}
+
+/** starts the game; `prepare` writes what it is to play into the save folder (it may throw a sentence for the
+ *  player) */
+async function run(prepare: (folder: Manifest) => Promise<void>, network = false) {
+  if (game) return;
+  busy = true; refresh();
+  // inside the click (when there was one): the sound may start
   const audio = new AudioContext({ latencyHint: 'interactive' });
   try {
     // inside the click too: the page may go full screen.  First of all, because the picture's size is taken
@@ -183,9 +302,8 @@ async function play() {
     }
     say('Setting up the match…', 'busy');
     const folder = await gameFolder();
-    if (!session) setSession(newSession(menu.state().match));
+    await prepare(folder);
     resultEl.hidden = true;
-    await prepareMatch(folder, menu.state(), log, session!.wins);
     say('Starting…', 'busy');
     const env: Record<string, string> = {};
     const display = menu.state().display;
@@ -194,19 +312,21 @@ async function play() {
     for (const e of q.getAll('env')) { const i = e.indexOf('='); if (i > 0) env[e.slice(0, i)] = e.slice(i + 1); }
     stage.hidden = false; start.hidden = true;
     const g = game = await startGame({
-      module, canvas, audio, env, log,
+      module, canvas, audio, env, log, network,
       tracks: tracksOf(folder.files.map(f => f.p)), musicVolume: menu.state().music / 100,
       onSize: (w, h) => { canvas.style.setProperty('--game-aspect', String(w / h)); log(`[page] the picture is ${w}x${h}`); },
     });
     (window as any).__game = g;
     say('Running.', 'busy');
+    let settle!: () => void;
+    settled = new Promise(r => { settle = r; });
     void g.exited.then(code => {
       game = null; (window as any).__game = null;
       stage.hidden = true; start.hidden = false; bar.hidden = true;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       say(code === 0 ? 'The game ended.' : code === -1 ? 'The game was stopped.' : `The game ended with code ${code}. See the log.`, code > 0 ? 'bad' : 'idle');
       void (code === 0 ? roundOver() : Promise.resolve(setSession(null))).catch(e => { log(`[page] ${e}`); setSession(null); })
-        .finally(() => { playBtn.disabled = false; playBtn.focus(); flush(); });
+        .finally(() => { busy = false; refresh(); afterGame(); if (!playBtn.disabled) playBtn.focus(); flush(); settle(); });
     });
   } catch (e) {
     log(`[page] ${e}`);
@@ -215,11 +335,31 @@ async function play() {
     void audio.close().catch(() => {});
     if (session && session.round === 1 && !session.wins.some(w => w)) setSession(null);   // a match that never began
     say(String(e instanceof Error ? e.message : e), 'bad');
-    playBtn.disabled = false;
+    busy = false; refresh(); afterGame();
   }
 }
+/** a game is over, or never started: what the room is owed.  The host's match being over, the room is open to
+ *  newcomers again; a guest whose host has ended the match meanwhile is out of it now. */
+function afterGame() {
+  if (online?.isHost() && !session) online.idle();
+  if (idleAsked) roomIdle();
+  if (online?.inRoom() && !online.isHost() && session) say('The host starts the next round.');
+}
 playBtn.addEventListener('click', () => void play());
-endBtn.addEventListener('click', () => { if (!game) { setSession(null); resultEl.hidden = true; ready(); } });
+endBtn.addEventListener('click', () => { if (!game && !busy) { setSession(null); resultEl.hidden = true; online?.idle(); ready(); } });
+
+// ---- online play: the list of rooms, a room (online.ts)
+online = mountOnline($('online'), {
+  menu, log,
+  onStart: s => void roomRound(s),
+  onIdle: roomIdle,
+  onChange: () => { refresh(); if (!game && !busy) ready(); },
+  terrainName,
+  preview: level => { const f = level || (folder ? findFile(folder.m, 'data/land.dat') : null); if (f) terrain.preview(f, terrainName(level)); },
+});
+refresh();
+if (q.has('room')) go('online');                        // an invitation: straight to the rooms, where it is taken up
+else if (q.has('net')) go('local');                     // the test hook of a network match without the lobby
 
 // ---- the page's bar while a game runs
 setInterval(() => { if (game && !bar.hidden) fpsEl.textContent = `${game.fps().toFixed(0)} fps`; }, 500);
@@ -245,5 +385,5 @@ void gameFolder().catch(e => { log(`[page] ${e}`); say(String(e instanceof Error
 mountLandscape($<HTMLCanvasElement>('land'));
 mountStars($('stars'));
 log(`[page] loaded: ${navigator.userAgent}`);
-(window as any).__shell = { play, log, lines, menu,
+(window as any).__shell = { play, log, lines, menu, online, go, view: viewNow,
   state: () => ({ running: !!game, status: status.textContent, session, result: resultEl.hidden ? null : `${$('result-title').textContent}: ${$('result-text').textContent} ${$('result-score').textContent}` }) };

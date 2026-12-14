@@ -86,9 +86,13 @@ static uint64_t real_us(void){
      * clock_time_get, whose i64 argument costs a BigInt on every call into JS. */
     return (uint64_t)(nfsu2_now_ms() * 1000.0);
 #else
+    /* W2_UPTIME_MS=<n>: as if the machine had been up that much longer (the page's clock counts from a far
+     * earlier moment than a freshly started WSL's: what breaks only with large times shows natively too) */
+    static uint64_t off = ~0ull;
+    if (off == ~0ull){ const char *e = getenv("W2_UPTIME_MS"); off = e ? strtoull(e, 0, 0) * 1000ull : 0ull; }
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000ull + (uint64_t)ts.tv_nsec / 1000ull;
+    return off + (uint64_t)ts.tv_sec * 1000000ull + (uint64_t)ts.tv_nsec / 1000ull;
 #endif
 }
 
@@ -188,7 +192,12 @@ uint64_t host_us(void){
     uint64_t stalled = (now > rb) ? (now - rb) : 0ull;      /* unclamped */
     /* Safety valve: threshold 200 ms -> 60 ms, step 2 ms -> 4 ms.  Since the
      * cap went up, this path now only runs on REAL stalls. */
-    if (stalled > 250000ull && vclock_stall_runs_real()){
+    /* Worms 2: vclock_stall_runs_real() (runtime/w2/ddraw.c: before the first frame, and in a network game) makes
+     * the clock the real one however short the gap between frames: what the cap above holds back is added here.
+     * The creeping below must not run then: a loop that waits for the other machines and shows a frame now and
+     * then had up to 200 ms of made-up time added at every frame, and its network ticks ran several times too
+     * fast (each message was sent again some ten times before its acknowledgement could arrive). */
+    if (vclock_stall_runs_real()){
         uint64_t want = stalled - d, cur = atomic_load(&g_vclock_creep);
         while (cur < want && !atomic_compare_exchange_weak(&g_vclock_creep, &cur, want)) {}
     }

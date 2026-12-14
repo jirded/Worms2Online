@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/main.js"></script>
 </head>
-<body>
+<body data-view="home">
 
 <!-- The start page is the game's scene drawn anew (style.css): a night sky with the title, the match menu in
      boxes like the game's labels, and at the foot a strip of ground (#land: src/landscape.ts draws it) over the
@@ -24,6 +24,19 @@
   <div id="ground">
     <div class="col layout">
       <div class="menu">
+        <!-- The page's views (main.ts sets body[data-view]; style.css shows what belongs to each): home, the first
+             choice; local, a match at this computer; rooms, new, room: online play (src/online.ts). -->
+        <nav id="home" aria-label="What to play">
+          <button id="go-local" type="button" class="choice">
+            <strong>Local game</strong>
+            <span>At this computer: against the computer, or taking turns with friends beside you.</span>
+          </button>
+          <button id="go-online" type="button" class="choice">
+            <strong>Online game</strong>
+            <span>Against other people: join a room from the list, or make your own.</span>
+          </button>
+        </nav>
+        <p id="backrow"><button id="back" type="button" class="link">← Back</button></p>
         <section id="result" aria-live="polite" hidden>
           <h2 id="result-title">round</h2>
           <p id="result-text"></p>
@@ -33,6 +46,7 @@
             <tbody id="result-rows"></tbody>
           </table>
         </section>
+        <section id="online" class="panel" aria-label="Online play"></section>
         <section id="match" aria-label="Match"></section>
       </div>
       <div class="side">

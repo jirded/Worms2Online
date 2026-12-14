@@ -14,6 +14,7 @@ await esbuild.build({
   entryPoints: {
     'main': path.join(here, 'src/main.ts'),
     'ticker': path.join(here, 'src/ticker.ts'),
+    'net': path.join(here, 'src/net-worker.ts'),
     'host/game-worker': web('host/game-worker.ts'),
     'host/io-worker': web('host/io-worker.ts'),
     'audio/worklet': web('audio/worklet.ts'),

@@ -2,6 +2,7 @@
 // What is chosen stays in this browser (localStorage) and becomes data\game.dat at Play (prepare.ts).
 import { MAX_TEAMS, MAX_WORMS_IN_ALL, NAME_MAX, WORMS, checkMatch, cleanSpeech, type Control, type Match, type Team } from './gamedat';
 import { defaultDisplay, displayFrom, sizesOf, type DisplayState, type ScreenChoice } from './display';
+import { randomWorms } from './names';
 
 /** a ready-made terrain of the game folder */
 export interface Level { path: string; name: string; group: string }
@@ -47,6 +48,8 @@ export const TEAM_COLOURS = ['#ff8585', '#8f8fff', '#84f084', '#f5ef7c', '#ff85f
 export const LAST_TERRAIN = 'The original game\'s last terrain';
 const CONTROLS: [Control, string][] = [['human', 'Human'], ['easy', 'Computer: easy'], ['good', 'Computer: good'], ['hard', 'Computer: hard']];
 
+/** the worms' names a new team number i (from 0) starts with */
+export const defaultWorms = (i: number): string[] => NAMES[i % NAMES.length].slice();
 const newTeam = (i: number): Team => ({ name: TEAM_NAMES[i], control: i === 0 ? 'human' : 'good', worms: NAMES[i].slice() });
 export function defaultState(): MenuState {
   return { match: { teams: [newTeam(0), newTeam(1)], wormsPerTeam: 4, energy: 100, turnTime: 45, roundTime: 900, roundsToWin: 1 }, level: '', music: 50, rules: '', weapons: '',
@@ -97,6 +100,19 @@ export interface Menu {
   /** the sound banks the game folder has (the folders of Data/Wav/Speech): a team's voices */
   setVoices(banks: string[], hear: (bank: string) => void): void;
   set(s: MenuState): void;
+  /** In a room of the lobby (online.ts), or null when in none.  Every team is then one of the room's players'
+   *  (people play each other there: no team of the computer's): its `player` is that member's number in the
+   *  room, and the host chooses among them.  Whoever is not the host sees the match and cannot change it (the
+   *  picture's settings stay their own).  Nothing of a room is kept in this browser: the menu kept is the one
+   *  from before the room. */
+  setRoom(r: RoomView | null): void;
+}
+/** the room's members, this page's number among them, whether it is the host, and what the match's panel is
+ *  called.  Before there is a room (the Online tab's match of one's own room) the one "member" is oneself. */
+export interface RoomView {
+  players: { id: number; name: string }[]; me: number; host: boolean; title?: string;
+  /** no room yet: the one team is one's own, and there is nobody to give a team to or to add one for */
+  draft?: boolean;
 }
 
 export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): Menu {
@@ -105,6 +121,7 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
   let timesOf: ((path: string) => Promise<{ roundTime: number; turnTime: number; energy: number }>) | null = null;
   const schemeBoxes = { rules: el('div', { className: 'sinfo' }), weapons: el('div', { className: 'sinfo' }),
                         compare: el('button', { type: 'button', className: 'small', textContent: 'Compare all rules and weapons', disabled: true }) };
+  let room: RoomView | null = null;
   let voices: string[] | null = null;   // null: not known yet
   let hearVoice: ((bank: string) => void) | null = null;
   /** the chosen rules' times and worm energy into the match (the menu's fields show them; they can still be
@@ -120,37 +137,55 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
       render(); keep();
     }, () => { /* the file cannot be read: Play will say so */ });
   }
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode: not kept */ } onChange(); };
+  /** one of the folder's schemes is always chosen: the one named, else "Worms", else the first */
+  const pick = (list: SchemeChoice[], now: string) => list.some(s => s.path === now) ? now : (list.find(s => s.name.toLowerCase() === 'worms') ?? list[0])?.path ?? '';
+  const keep = () => { if (!room) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode: not kept */ } onChange(); };
   const perTeamMax = () => Math.min(WORMS, Math.floor(MAX_WORMS_IN_ALL / st.match.teams.length));
 
   function teamRow(t: Team, i: number) {
-    const name = el('input', { type: 'text', value: t.name, maxLength: NAME_MAX, ariaLabel: `Team ${i + 1}'s name`, className: 'tname', spellcheck: false });
-    name.addEventListener('input', () => { t.name = name.value; keep(); });
+    // In a room (the user, 2026-12-14) a team is its player's: it has the player's name, one team each, and its
+    // voices and its worms' names are that player's alone to set: the others see them but cannot change them.
+    const name = room ? el('span', { className: 'tname fixed', textContent: t.name })
+      : el('input', { type: 'text', value: t.name, maxLength: NAME_MAX, ariaLabel: `Team ${i + 1}'s name`, className: 'tname', spellcheck: false });
+    if (name instanceof HTMLInputElement) name.addEventListener('input', () => { t.name = name.value; keep(); });
+    // who plays it at this computer: a person or the computer
     const who = select(CONTROLS, t.control, `Who plays team ${i + 1}`, v => { t.control = v as Control; keep(); });
     // the voices: a bank that is chosen but not listed (the list not known yet) stays a choice
     const banks: [string, string][] = [['', 'Voices: default'], ...(voices ?? []).map(b => [b, b] as [string, string])];
     if (t.speech && !banks.some(b => b[0] === t.speech)) banks.push([t.speech, t.speech]);
-    const voice = select(banks, t.speech ?? '', `Team ${i + 1}'s voices`, v => { t.speech = v; keep(); });
+    const voice = select(banks, t.speech ?? '', `Team ${i + 1}'s voices`, v => { t.speech = v; keep(); }, !!room && t.player !== room.me);
     voice.className = 'tvoice';
     const hear = el('button', { type: 'button', className: 'small', textContent: '▶', title: 'Hear these voices', ariaLabel: `Hear team ${i + 1}'s voices`, disabled: !hearVoice });
     hear.addEventListener('click', () => hearVoice?.(t.speech ?? ''));
     const worms = el('details', {}, el('summary', { textContent: 'worms' }));
     const grid = el('div', { className: 'worms' });
     for (let w = 0; w < WORMS; w++) {
-      const inp = el('input', { type: 'text', value: t.worms[w] ?? '', maxLength: NAME_MAX, ariaLabel: `Team ${i + 1}, worm ${w + 1}`, spellcheck: false, placeholder: `Worm ${w + 1}` });
+      const inp = el('input', { type: 'text', value: t.worms[w] ?? '', maxLength: NAME_MAX, ariaLabel: `Team ${i + 1}, worm ${w + 1}`, spellcheck: false, placeholder: `Worm ${w + 1}`,
+                                disabled: !!room && t.player !== room.me });   // in a room: its player's alone to name
       inp.addEventListener('input', () => { t.worms[w] = inp.value; keep(); });
       grid.append(inp);
     }
-    worms.append(grid);
+    // other names for all eight, drawn at random, none of them another team's worm
+    const dice = el('button', { type: 'button', className: 'small', textContent: 'Random names', ariaLabel: `Random names for team ${i + 1}'s worms`, disabled: !!room && t.player !== room.me });
+    dice.addEventListener('click', () => { t.worms = randomWorms(WORMS, Math.random, st.match.teams.filter(o => o !== t).flatMap(o => o.worms)); render(); keep(); });
+    worms.append(grid, el('p', { className: 'dice' }, dice));
     const del = el('button', { type: 'button', className: 'small', textContent: 'Remove', ariaLabel: `Remove team ${i + 1}`, disabled: st.match.teams.length <= 2 });
     del.addEventListener('click', () => { st.match.teams.splice(i, 1); render(); keep(); });
-    const li = el('li', { className: 'team' }, el('div', { className: 'trow' }, name, who, el('span', { className: 'tvoicebox' }, voice, hear), del), worms);
+    if (room) { who.hidden = true; del.hidden = true; }
+    const li = el('li', { className: 'team' }, el('div', { className: room ? 'trow own' : 'trow' }, name, who, el('span', { className: 'tvoicebox' }, voice, hear), del), worms);
     li.style.setProperty('--team', TEAM_COLOURS[i] ?? TEAM_COLOURS[0]);
     return li;
   }
 
   function render() {
     const m = st.match;
+    // The menu is made anew each time, also when somebody else changed something (in a room: another player's
+    // voices or worms): whoever is typing in one of its fields keeps the cursor.  A field is known again by
+    // its label.
+    const at = document.activeElement instanceof HTMLElement && root.contains(document.activeElement) ? document.activeElement : null;
+    const label = at?.getAttribute('aria-label') ?? null;
+    const caret = at instanceof HTMLInputElement ? [at.selectionStart, at.selectionEnd, at.selectionDirection] as const : null;
+    const opened = [...root.querySelectorAll<HTMLDetailsElement>('.team details')].map(d => d.open);   // the worms' boxes that are open
     m.wormsPerTeam = Math.min(m.wormsPerTeam, perTeamMax());
     const list = el('ul', { className: 'teams' }, ...m.teams.map(teamRow));
     const add = el('button', { type: 'button', className: 'small', textContent: 'Add a team', disabled: m.teams.length >= MAX_TEAMS });
@@ -167,8 +202,11 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
     }
     if (st.level && levels.length && !levels.some(l => l.path === st.level)) st.level = '';   // a level that is gone
     levelOpts.addEventListener('change', () => { st.level = levelOpts.value; keep(); });
-    root.replaceChildren(el('section', { className: 'panel' },
-      el('h2', { textContent: 'match' }), list, add,
+    add.hidden = !!room;                                 // a room's teams are its players: one each
+    const matchPanel = el('section', { className: 'panel' },
+      el('h2', { textContent: room ? room.title ?? 'the room\'s match' : 'match' }),
+      ...(room ? [el('p', { className: 'note yours', textContent: room.draft ? 'Your team has your name; choose its voices and its worms\' names. Whoever joins gets a team under their own name and chooses their own voices.'
+        : 'Every player has a team under their name, and sets its voices and its worms\' names themselves.' })] : []), list, add,
       el('div', { className: 'fields' },
         field('Worms per team', select(nums(1, perTeamMax()), String(m.wormsPerTeam), 'Worms per team', v => { m.wormsPerTeam = +v; keep(); })),
         field('Energy', select(pick([50, 100, 150, 200], '', m.energy), String(m.energy), 'Energy of a worm', v => { m.energy = +v; keep(); })),
@@ -189,7 +227,11 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
         : 'Your game folder has no rules (Options/*.opt) or no weapons (Weapons/*.wep) to choose from.' }),
       el('div', { className: 'scheme' }, schemeBoxes.rules, schemeBoxes.weapons),
       schemeBoxes.compare,
-      ), el('section', { className: 'panel' }, el('h2', { textContent: 'picture' }),
+      );
+    // a guest of a room sees the host's match and cannot change it
+    matchPanel.inert = !!room && !room.host;
+    matchPanel.classList.toggle('guest', matchPanel.inert);
+    root.replaceChildren(matchPanel, el('section', { className: 'panel' }, el('h2', { textContent: 'picture' }),
       el('div', { className: 'fields' },
         field('Size', sizeSelect = select(screenOptions(), st.display.screen, 'Size of the picture', v => { st.display.screen = v as ScreenChoice; render(); keep(); })),
         field('Full screen', select(onOff, st.display.fullscreen ? '1' : '0', 'Full screen while playing', v => { st.display.fullscreen = v === '1'; render(); keep(); })),
@@ -209,6 +251,19 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
         field('Blood', select(onOff, st.display.blood ? '1' : '0', 'Red blood', v => { st.display.blood = v === '1'; keep(); })),
       ),
     ));
+    // whoever joined a room sets nothing there but their team's voices (online.ts): the picture's and the game's
+    // panels are not shown, and what they hold stays as the local game has it
+    if (matchPanel.inert) for (const p of [...root.children].slice(1)) (p as HTMLElement).hidden = true;
+    root.querySelectorAll<HTMLDetailsElement>('.team details').forEach((d, i) => { if (opened[i]) d.open = true; });
+    if (label) {
+      const again = [...root.querySelectorAll<HTMLElement>('[aria-label]')].find(e => e.getAttribute('aria-label') === label);
+      if (again && !(again as HTMLInputElement).disabled && !again.closest('[inert]')) {
+        const box = again.closest('details');
+        if (box) box.open = true;                         // the worms' names are in a box that opens
+        again.focus({ preventScroll: true });
+        if (caret && again instanceof HTMLInputElement) try { again.setSelectionRange(caret[0], caret[1], caret[2] ?? undefined); } catch { /* not a text field */ }
+      }
+    }
   }
   const onOff: [string, string][] = [['1', 'On'], ['0', 'Off']];
   function screenOptions(): [string, string][] {
@@ -235,8 +290,6 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
     problem: () => checkMatch(st.match) ?? (known && !hasLast && !(st.rules && st.weapons) ? 'Your game folder has no rules or no weapons to play with (Options/*.opt, Weapons/*.wep).' : null),
     setSchemes(r, w, last, times) {
       rulesList = r; weaponsList = w; hasLast = last; known = true; timesOf = times;
-      // one of the folder's schemes is always chosen: the one kept, else "Worms", else the first
-      const pick = (list: SchemeChoice[], now: string) => list.some(s => s.path === now) ? now : (list.find(s => s.name.toLowerCase() === 'worms') ?? list[0])?.path ?? '';
       const rules = pick(r, st.rules), weapons = pick(w, st.weapons), changed = rules !== st.rules || weapons !== st.weapons, newRules = rules !== st.rules;
       st.rules = rules; st.weapons = weapons;
       render();
@@ -249,6 +302,14 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
       for (const t of st.match.teams) if (t.speech && !b.includes(t.speech)) t.speech = '';   // a bank that is gone
       render();
     },
-    set(s) { st = { ...s, display: displayFrom(s.display) }; render(); keep(); },
+    set(s) {
+      st = { ...s, display: displayFrom(s.display) };
+      // a state from elsewhere (the room's host, what was kept for online play) may name a scheme this folder lacks
+      const chosen = st.rules;
+      if (known) { st.rules = pick(rulesList, st.rules); st.weapons = pick(weaponsList, st.weapons); }
+      render(); keep();
+      if (!chosen && st.rules) takeTimes();              // a state from before the folder's schemes were known
+    },
+    setRoom(r) { room = r; render(); },
   };
 }

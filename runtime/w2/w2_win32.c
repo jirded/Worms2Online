@@ -120,7 +120,10 @@ void saved_changed(CPU *c, uint32_t fn, uint32_t b, uint32_t s, uint32_t d, uint
 uint32_t w2_directdraw_create(uint32_t ppdd);   /* ddraw.c */
 void w2_dd_report(void);
 void w2_fastcpu_report(void);
-void w2_report(void){ w2_dd_report(); w2_fastcpu_report(); }
+uint32_t w2_dplay_create(uint32_t pp);          /* dplay.c */
+uint32_t w2_dplay_lobby_create(uint32_t pp);
+void w2_dplay_report(void);
+void w2_report(void){ w2_dd_report(); w2_dplay_report(); w2_fastcpu_report(); }
 
 /* ---- GDI on a DirectDraw surface (IDirectDrawSurface::GetDC).  The device
  * context is a number that names the surface; the drawing calls are not
@@ -181,9 +184,11 @@ int w2_msg_hooks(CPU *c, uint32_t m, uint32_t wp, uint32_t lp){
 
 int w2_win32_call(CPU *c, const char *dll, const char *n, uint32_t *out){
     uint32_t r = 0;
-    (void)dll;
     if (!strcmp(n, "GetKeyState")) r = (uint32_t)w2_key_state(A(c, 0), 0);
     else if (!strcmp(n, "DirectDrawCreate")) r = w2_directdraw_create(A(c, 1));   /* (guid, out, outer) */
+    /* DPLAYX.dll by number: 1 DirectPlayCreate(provider, out, outer), 4 DirectPlayLobbyCreateA(provider, out, outer, data, size) */
+    else if (!strcmp(n, "#1") && dll && !strcasecmp(dll, "DPLAYX.dll")) r = w2_dplay_create(A(c, 1));
+    else if (!strcmp(n, "#4") && dll && !strcasecmp(dll, "DPLAYX.dll")) r = w2_dplay_lobby_create(A(c, 1));
     else if (!strcmp(n, "W2FastCpu")){ uint32_t w2_fastcpu_hook(CPU *); r = w2_fastcpu_hook(c); }
     else if (!strcmp(n, "mciSendCommandA")){ uint32_t w2_mci_command(uint32_t, uint32_t, uint32_t, uint32_t); r = w2_mci_command(A(c, 0), A(c, 1), A(c, 2), A(c, 3)); }
     else if (!strcmp(n, "GetWindowDC") || !strcmp(n, "GetDC")) r = W2_HDC;

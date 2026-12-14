@@ -6,6 +6,8 @@ import { landRgba, parseLand } from './land';
 export interface TerrainView {
   /** shows the terrain of this file of the game folder (null: the folder has none), named so beneath it */
   show(path: string | null, name: string): void;
+  /** opens the large picture of another terrain (a room's, in the list of rooms), leaving the small one as it is */
+  preview(path: string, name: string): void;
 }
 
 export function mountTerrain(load: (path: string) => Promise<Uint8Array>, log: (s: string) => void): TerrainView {
@@ -18,26 +20,37 @@ export function mountTerrain(load: (path: string) => Promise<Uint8Array>, log: (
   let shown: string | null | undefined, picture: HTMLCanvasElement | null = null;
 
   /** the sky, and over it the terrain as large as the canvas */
-  function paint(c: HTMLCanvasElement) {
+  function paint(c: HTMLCanvasElement, pic: HTMLCanvasElement | null = picture) {
     const g = c.getContext('2d');
     if (!g) return;
     const grad = g.createLinearGradient(0, 0, 0, c.height);
     grad.addColorStop(0, sky[0]); grad.addColorStop(0.6, sky[1]); grad.addColorStop(1, sky[2]);
     g.fillStyle = grad; g.fillRect(0, 0, c.width, c.height);
-    if (!picture) return;
+    if (!pic) return;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(picture, 0, 0, c.width, c.height);
+    g.drawImage(pic, 0, 0, c.width, c.height);
   }
-  function set(p: HTMLCanvasElement | null, text: string, heading: string) {
-    picture = p;
-    note.textContent = text; title.textContent = heading;
+  let heading = 'terrain';
+  function set(p: HTMLCanvasElement | null, text: string, head: string) {
+    picture = p; heading = head;
+    note.textContent = text;
     open.disabled = !p;
-    if (!p && dlg.open) dlg.close();
     paint(small);
-    if (dlg.open) paint(large);
+  }
+  /** a terrain file as a picture of its own size */
+  async function pictureOf(path: string) {
+    const land = parseLand(await load(path)), c = document.createElement('canvas');
+    c.width = land.width; c.height = land.height;
+    c.getContext('2d')!.putImageData(new ImageData(landRgba(land) as Uint8ClampedArray<ArrayBuffer>, land.width, land.height), 0, 0);
+    return { c, cavern: land.cavern };
+  }
+  function large_(pic: HTMLCanvasElement, head: string) {
+    title.textContent = head;
+    large.width = pic.width; large.height = pic.height; paint(large, pic);
+    if (!dlg.open) dlg.showModal();
   }
 
-  open.addEventListener('click', () => { if (picture) { large.width = picture.width; large.height = picture.height; paint(large); dlg.showModal(); } });
+  open.addEventListener('click', () => { if (picture) large_(picture, heading); });
   $('terrain-close').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });   // a click beside the picture's box
   paint(small);
@@ -48,17 +61,17 @@ export function mountTerrain(load: (path: string) => Promise<Uint8Array>, log: (
       shown = path;
       if (!path) { set(null, 'Your game folder has no Data/land.dat: choose a terrain in the menu.', 'terrain'); return; }
       note.textContent = 'Loading…';
-      void load(path).then(file => {
+      void pictureOf(path).then(p => {
         if (shown !== path) return;                        // another one was chosen meanwhile
-        const land = parseLand(file), c = document.createElement('canvas');
-        c.width = land.width; c.height = land.height;
-        c.getContext('2d')!.putImageData(new ImageData(landRgba(land) as Uint8ClampedArray<ArrayBuffer>, land.width, land.height), 0, 0);
-        set(c, land.cavern ? `${name} (a cavern)` : name, name);
+        set(p.c, p.cavern ? `${name} (a cavern)` : name, name);
       }).catch(e => {
         if (shown !== path) return;
         log(`[page] the terrain's picture: ${e}`);
         set(null, `This terrain cannot be shown: ${e instanceof Error ? e.message : e}`, 'terrain');
       });
+    },
+    preview(path, name) {
+      void pictureOf(path).then(p => large_(p.c, p.cavern ? `${name} (a cavern)` : name), e => log(`[page] the terrain's picture: ${e}`));
     },
   };
 }

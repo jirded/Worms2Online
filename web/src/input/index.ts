@@ -57,6 +57,10 @@ export interface InputOptions {
   /** take the pointer (pointer lock) at a press on the element: for a game that draws a cursor of its own and
    *  moves it by the mouse's travel (Worms 2), which must not stop at the picture's edge (default false) */
   pointerLock?: boolean;
+  /** never tell the game its window is inactive (default false).  For a network game (Worms 2): a game told so
+   *  shows no more frames but keeps its network going in a loop that never sleeps, and the other players wait
+   *  for a machine whose player only looked at another window.  The keys held are still let go. */
+  keepActive?: boolean;
   gamepads?: boolean;                // default true
   /** where key events are listened for (default window, capture phase) */
   keyboardTarget?: EventTarget;
@@ -182,6 +186,7 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
     Atomics.notify(h, IM_EV_W, 1);
   }
   const setActive = (on: boolean, reason: number) => {
+    if (opts.keepActive) { if (!on) push(IEV_RELEASE_ALL, 0, 0, 0, [], 0, reason); return; }
     if (active === on) return;
     active = on;
     push(IEV_FOCUS, 0, 0, 0, [], on ? 1 : 0, reason);

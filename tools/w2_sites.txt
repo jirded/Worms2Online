@@ -61,3 +61,10 @@ range 0040f335 0040f36e const 10008 40008
 range 00440b16 00440b1b const 11008 48008      # where it is allocated
 # ... and the pool the sprites and pictures live in: 9 MB -> 90 MB
 range 0042bb38 0042bb3d const 900000 5a00000
+
+# ---- Network play: how long a machine keeps what it has to tell before it sends it (made at lift time).
+# The game's network object (0x429d70, once a network tick) sends its queue when it is 70 % full or when 100
+# ticks have passed since the last time: about 2 s at 50 to 60 ticks a second, and that far behind the others
+# saw every move (the user, 2026-12-14: the two games were about 2 s apart).  5 ticks: a tenth of a second.
+# Every machine here is this same build, and the receiving side takes messages of any size.
+range 00429dab 00429dae const 64 5             # cmp eax, 100 -> cmp eax, 5

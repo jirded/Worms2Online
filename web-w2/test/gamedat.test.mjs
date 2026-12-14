@@ -172,3 +172,58 @@ test('a sound bank is one folder\'s name, never a path', () => {
   const m = match(); m.teams[0].speech = '..\\..\\Effects';
   assert.equal(g.readMatch(g.writeMatch(fake(g.SIZE), m, 1)).teams[0].speech, '');
 });
+
+const netMatch = () => ({
+  ...match(),
+  teams: [{ name: 'Alpha', control: 'human', player: 1, worms: [] }, { name: 'Beta', control: 'human', player: 0, worms: [] }, { name: 'Gamma', control: 'hard', worms: [] }],
+  net: { players: [{ name: 'Anna', address: 'room-7' }, { name: 'Bob' }], me: 1 },
+});
+
+test('a network match: the players, which one this machine is, and whose each team is, where the game reads them', () => {
+  const d = g.writeMatch(fake(g.SIZE), netMatch(), 7);
+  assert.equal(d[0x10c], 2);                                          // the players (0x4299b0): not 0 = a network game
+  assert.equal(String.fromCharCode(...d.subarray(0x10d, 0x10d + 5)), 'Anna\0');
+  assert.equal(String.fromCharCode(...d.subarray(0x11e, 0x11e + 7)), 'room-7\0');   // player 0's address: where the session is (0x429911)
+  assert.equal(String.fromCharCode(...d.subarray(0x10d + 0x42, 0x10d + 0x42 + 4)), 'Bob\0');
+  assert.equal(d[0xc5c], 1);                                          // this machine's player (0x429874)
+  assert.deepEqual([d[0x468], d[0x468 + 0x108], d[0x468 + 2 * 0x108]], [1, 0, 0x9c]);   // a team's player; the computer's as ever
+  const back = g.readMatch(d);
+  assert.deepEqual(back.net, { players: [{ name: 'Anna', address: 'room-7' }, { name: 'Bob', address: '' }], me: 1 });
+  assert.deepEqual(back.teams.map(t => t.player), [1, 0, undefined]);
+});
+
+test('a network match: the machines\' files differ in the one byte', () => {
+  const a = netMatch(), b = netMatch();
+  a.net.me = 0;
+  const da = g.writeMatch(fake(g.SIZE), a, 7), db = g.writeMatch(fake(g.SIZE), b, 7), differ = [];
+  for (let i = 0; i < da.length; i++) if (da[i] !== db[i]) differ.push(i);
+  assert.deepEqual(differ, [0xc5c]);
+});
+
+test('a match at this computer alone has no players, whatever the template had', () => {
+  const d = g.writeMatch(g.writeMatch(fake(g.SIZE), netMatch(), 7), match(), 7);
+  assert.equal(d[0x10c], 0);
+  assert.equal(d[0xc5c], 0);
+  assert.ok(d.subarray(0x10d, 0x467).every(b => b === 0));
+  assert.equal(g.readMatch(d).net, undefined);
+});
+
+test('a network match needs players with different names, each with a team', () => {
+  const bad = f => { const m = netMatch(); f(m); return g.checkMatch(m); };
+  assert.equal(g.checkMatch(netMatch()), null);
+  assert.match(bad(m => { m.net.players[1].name = 'Anna'; }), /different names/);
+  assert.match(bad(m => { m.net.players.pop(); }), /2 to 6 players/);
+  assert.match(bad(m => { m.net.me = 2; }), /none of the players/);
+  assert.match(bad(m => { m.teams[0].player = 0; }), /Bob has no team/);
+  assert.match(bad(m => { m.teams[0].player = 5; }), /belongs to no player/);
+  assert.match(bad(m => { m.net.players[0].address = 'x'.repeat(49); }), /address is too long/);
+});
+
+test('the host\'s file for another machine: the same but for which player it is', () => {
+  const host = netMatch(); host.net.me = 0;
+  const d = g.writeMatch(fake(g.SIZE), host, 7), other = netMatch();   // me: 1
+  assert.deepEqual(g.withMe(d, 1), g.writeMatch(fake(g.SIZE), other, 7));
+  assert.equal(d[0xc5c], 0);                                          // the host's own is not touched
+  assert.throws(() => g.withMe(d, 2), /none of the game's players/);
+  assert.throws(() => g.withMe(g.writeMatch(fake(g.SIZE), match(), 7), 0), /none of the game's players/);   // not a network game
+});

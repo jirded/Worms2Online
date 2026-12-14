@@ -10,7 +10,7 @@ import { attachInput, type InputHandle } from '../../web/src/input/index';
 import { attachMusic } from './music';
 
 export const SAVE_DIR = 'w2-save';
-const HOST_KIND_FB = 8, HOST_KIND_TICKER = 10;
+const HOST_KIND_FB = 8, HOST_KIND_TICKER = 10, HOST_KIND_NET = 12;
 /** how long quit() waits for the game: the runtime's own 2 s for WM_CLOSE, then at most 5 s for open save files
  *  and 2 s to stop the game's threads, and some room */
 const QUIT_GRACE_MS = 12000;
@@ -30,6 +30,9 @@ export interface GameOptions {
   /** the game folder's music by CD track number (music.ts tracksOf) and how loud, 0 to 1 (0: no music) */
   tracks?: Map<number, string>;
   musicVolume?: number;
+  /** a network match: the game is never told that its window is not the active one (it would stop showing
+   *  frames and keep its network going in a loop that never sleeps, while the others wait) */
+  network?: boolean;
 }
 
 export interface RunningGame {
@@ -105,6 +108,14 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
       undo.push(() => w.terminate());
       log('[page] ticker started (precise sleeps)');
     });
+    // a network match: the game's link to the relay (it registers when the game opens its DirectPlay session)
+    void proc.registered(HOST_KIND_NET).then(r => {
+      if (over) return;
+      const w = new Worker(new URL('/net.js', import.meta.url), { type: 'module', name: 'net' });
+      w.onmessage = e => { if (e.data?.t === 'log') log(e.data.s); };
+      w.postMessage({ memory: proc.memory, ptr: r.ptr, url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay` });
+      undo.push(() => w.terminate());
+    });
     let audio: AudioHandle | null = null;
     try { audio = await attachAudio(proc, { context: o.audio, log }); } catch (e) { log(`[page] audio: ${e}`); void o.audio.close().catch(() => {}); }
     if (audio) { const a = audio; undo.push(() => a.detach()); }
@@ -118,7 +129,7 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
     // The game draws its own cursor and moves it by the mouse's travel: the page takes the pointer at a click on
     // the picture (pointer lock).  Chrome gives the pointer back at Escape and keeps that key press to itself, so
     // the game's Escape (its menu) is sent from here when the lock ends that way.
-    const input = attachInput(proc, canvas, { log, pointerLock: true });
+    const input = attachInput(proc, canvas, { log, pointerLock: true, keepActive: !!o.network });
     undo.push(() => input.detach());
     let escAt = -1e9, ownRelease = false;
     const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape' && e.isTrusted) escAt = performance.now(); };

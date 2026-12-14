@@ -4,12 +4,18 @@
 // A pure module (no DOM): web-w2/test/gamedat.test.mjs.
 //
 //   0x000  "GAME", u32 size (0xcd4), u32 version (0x500)
-//   0x10c  u8   not 0: a network game (left 0)
+//   0x00c  char[17] the network session's name: "NoPirates:Worms2" always (a joiner looks for a session so named)
+//   0x10c  u8   the players of a network game, 0: a game at this computer alone.  Not 0: the loader (0x433de6)
+//               makes the game's network object (0x429820), which hosts or joins a DirectPlay session
+//   0x10d  the players, 0x42 bytes each (room for 13): char name[17] (what the player's DirectPlay player is
+//               called: the others find it BY THIS NAME, so the names must differ), char address[49] (player 0's
+//               is the session's address: the host makes it there, the others join it there)
 //   0x467  u8   number of teams (2 to 6)
 //   0x468  6 teams of 0x108 bytes:
-//            +0x00  i8   who plays it: 0 a person at this computer, below 0 the computer with that skill
-//                        (-1 easy, -50 good, -100 hard: the front end's three computer teams), above 0 a
-//                        player elsewhere in a network game
+//            +0x00  i8   who plays it: below 0 the computer with that skill (-1 easy, -50 good, -100 hard: the
+//                        front end's three computer teams), else the number of the player (0 in a game at this
+//                        computer alone; in a network game a team is this machine's when the number is 0xc5c's:
+//                        0x445720)
 //            +0x01  u8   rounds this team has won so far (the game shows them in its Escape menu, 0x4475c1)
 //            +0x02  char name[18]
 //            +0x14  48 bytes: the team's ammunition, one byte per slot of the weapon list (scheme.ts); kept
@@ -24,6 +30,8 @@
 //            0xc52  u8   not 0: worms turn but cannot walk (the "artillery" rule; the walk function 0x41c840)
 //          The original front end fills it from a scheme's .opt and .wep files: scheme.ts.
 //   0xc58  u32  random seed
+//   0xc5c  i8   which of the network players this machine is (0: the host).  The one byte of a network game's
+//               file that differs between the machines
 //   0xc6e  char land[48]: the terrain file ("data\land.dat")
 //   0xc9e  i8   below 0: replay the recording named at 0xc9f (left 0)
 //   0xccf  u8   how much of the background is drawn, 0 to 5 (the game's globals +0x9db7 -> +0x8fb8; the drawing
@@ -47,18 +55,29 @@ export const SIZE = 0xcd4, SIZE_W2PLUS = 0xcd8, VERSION = 0x500;
 export const MAX_TEAMS = 6, WORMS = 8, NAME_MAX = 17;
 /** the most worms a match has in all (the original front end's limit, as remembered: not checked in the game) */
 export const MAX_WORMS_IN_ALL = 18;
-const OFF_NETWORK = 0x10c, OFF_TEAM_COUNT = 0x467, OFF_TEAMS = 0x468, TEAM_SIZE = 0x108;
+const OFF_NET_COUNT = 0x10c, OFF_NET_PLAYERS = 0x10d, NET_PLAYER_SIZE = 0x42, NET_PLAYER_ROOM = 13, NET_ADDRESS = 0x11, NET_ADDRESS_SIZE = 0x31;
+const OFF_TEAM_COUNT = 0x467, OFF_TEAMS = 0x468, TEAM_SIZE = 0x108;
 const T_CONTROL = 0x00, T_WINS = 0x01, T_NAME = 0x02, T_AMMO = 0x14, T_SPEECH = 0x44, T_WORMS = 0x66, T_WORM_COUNT = 0x106;
 const WORM_SIZE = 20, SPEECH_MAX = 33;
 const OFF_DETAIL = 0xccf;
 export const DETAIL_MAX = 5;
-const OFF_ROUND_TIME = 0xc40, OFF_TURN_TIME = 0xc42, OFF_WINS = 0xc51, OFF_SEED = 0xc58, OFF_REPLAY_FLAG = 0xc5c, OFF_LAND = 0xc6e, LAND_MAX = 47, OFF_REPLAY = 0xc9e;
+const OFF_ROUND_TIME = 0xc40, OFF_TURN_TIME = 0xc42, OFF_WINS = 0xc51, OFF_SEED = 0xc58, OFF_ME = 0xc5c, OFF_LAND = 0xc6e, LAND_MAX = 47, OFF_REPLAY = 0xc9e;
 
 export type Control = 'human' | 'easy' | 'good' | 'hard';
 const SKILL: Record<Exclude<Control, 'human'>, number> = { easy: -1, good: -50, hard: -100 };
 
+/** the most players a network game has here (the file has room for 13; a match has at most 6 teams) */
+export const MAX_NET_PLAYERS = 6;
+/** a network game: its players (the first is the host) and which of them this machine is */
+export interface Net {
+  players: { name: string; /** player 0's: where the session is (here: the relay's room) */ address?: string }[];
+  me: number;
+}
+
 export interface Team {
   name: string; control: Control; worms: string[];
+  /** in a network game: which of its players plays this team (a person's team; left out: the host) */
+  player?: number;
   /** the team's voices: a folder of data\Wav\Speech (the original's "sound bank"); '' or not there: the voices
    *  in that folder itself, which the original front end calls the default */
   speech?: string;
@@ -75,6 +94,8 @@ export interface Match {
   roundTime: number;
   /** rounds a team must win to win the match, 1 to 9 */
   roundsToWin: number;
+  /** a network game (left out: a game at this computer alone) */
+  net?: Net;
 }
 
 const u16 = (d: Uint8Array, o: number) => d[o] | d[o + 1] << 8;
@@ -166,10 +187,21 @@ export function readMatch(stock: Uint8Array): Match {
   for (let i = 0; i < n; i++) {
     const t = teamAt(i), worms: string[] = [];
     for (let w = 0; w < WORMS; w++) worms.push(getStr(stock, t + T_WORMS + w * WORM_SIZE + 2, NAME_MAX));
-    teams.push({ name: getStr(stock, t + T_NAME, NAME_MAX), control: controlOf(stock[t + T_CONTROL]), worms, speech: getStr(stock, t + T_SPEECH, SPEECH_MAX) });
+    const team: Team = { name: getStr(stock, t + T_NAME, NAME_MAX), control: controlOf(stock[t + T_CONTROL]), worms, speech: getStr(stock, t + T_SPEECH, SPEECH_MAX) };
+    if (stock[OFF_NET_COUNT] && team.control === 'human') team.player = stock[t + T_CONTROL];
+    teams.push(team);
   }
   const t0 = teamAt(0);
+  let net: Net | undefined;
+  if (stock[OFF_NET_COUNT]) {
+    net = { players: [], me: stock[OFF_ME] << 24 >> 24 };
+    for (let i = 0; i < Math.min(NET_PLAYER_ROOM, stock[OFF_NET_COUNT]); i++) {
+      const p = OFF_NET_PLAYERS + i * NET_PLAYER_SIZE;
+      net.players.push({ name: getStr(stock, p, NAME_MAX), address: getStr(stock, p + NET_ADDRESS, NET_ADDRESS_SIZE - 1) });
+    }
+  }
   return {
+    ...(net ? { net } : {}),
     teams,
     wormsPerTeam: Math.max(1, Math.min(WORMS, stock[t0 + T_WORM_COUNT] || 4)),
     energy: u16(stock, t0 + T_WORMS) || 100,
@@ -189,7 +221,30 @@ export function checkMatch(m: Match): string | null {
   if (!(m.turnTime >= 5 && m.turnTime <= 600)) return 'A turn is 5 to 600 seconds.';
   if (!(m.roundTime >= 0 && m.roundTime <= 3600)) return 'A round is at most 60 minutes.';
   if (!(m.roundsToWin >= 1 && m.roundsToWin <= 9)) return 'A match is won with 1 to 9 rounds.';
+  if (m.net) {
+    const names = m.net.players.map(p => cleanName(p.name, NAME_MAX - 1));
+    if (names.length < 2 || names.length > MAX_NET_PLAYERS) return `A network game has 2 to ${MAX_NET_PLAYERS} players.`;
+    if (names.some(n => !n)) return 'Every player needs a name.';
+    if (new Set(names).size !== names.length) return 'The players need different names (the game tells them apart by name).';
+    if (!(Number.isInteger(m.net.me) && m.net.me >= 0 && m.net.me < names.length)) return 'This machine is none of the players.';
+    if (m.net.players.some(p => (p.address ?? '').length >= NET_ADDRESS_SIZE)) return 'A player\'s address is too long.';
+    for (const t of m.teams) {
+      const p = t.player ?? 0;
+      if (t.control === 'human' && !(Number.isInteger(p) && p >= 0 && p < names.length)) return `The team ${t.name} belongs to no player.`;
+    }
+    for (let i = 0; i < names.length; i++)
+      if (!m.teams.some(t => t.control === 'human' && (t.player ?? 0) === i)) return `The player ${names[i]} has no team.`;
+  }
   return null;
+}
+
+/** a network game's file for another of its machines: the same but for which player the machine is */
+export function withMe(stock: Uint8Array, me: number): Uint8Array {
+  if (stock.length !== SIZE || problem(stock)) throw new Error('not a stock game.dat');
+  if (!(Number.isInteger(me) && me >= 0 && me < stock[OFF_NET_COUNT])) throw new Error('this machine is none of the game\'s players');
+  const d = stock.slice();
+  d[OFF_ME] = me;
+  return d;
 }
 
 /** a game.dat for one round of the match: the template (a stock file: its scheme and everything not understood
@@ -202,7 +257,15 @@ export function writeMatch(template: Uint8Array, m: Match, seed: number, land = 
   if (land.length > LAND_MAX) throw new Error('the terrain file\'s path is too long');
   const d = template.slice();
   const ammo = template.slice(teamAt(0) + T_AMMO, teamAt(0) + T_SPEECH);   // the scheme's: the same for every team
-  d[OFF_NETWORK] = 0;
+  d.fill(0, OFF_NET_COUNT, OFF_NET_PLAYERS + NET_PLAYER_ROOM * NET_PLAYER_SIZE);
+  if (m.net) {
+    d[OFF_NET_COUNT] = m.net.players.length;
+    m.net.players.forEach((p, i) => {
+      const o = OFF_NET_PLAYERS + i * NET_PLAYER_SIZE;
+      putStr(d, o, NET_ADDRESS, cleanName(p.name, NAME_MAX - 1));
+      putStr(d, o + NET_ADDRESS, NET_ADDRESS_SIZE, p.address ?? '');
+    });
+  }
   d[OFF_TEAM_COUNT] = m.teams.length;
   for (let i = 0; i < MAX_TEAMS; i++) {
     const t = teamAt(i), team = m.teams[i];
@@ -211,7 +274,7 @@ export function writeMatch(template: Uint8Array, m: Match, seed: number, land = 
     for (let w = 0; w < WORMS; w++) putU16(d, t + T_WORMS + w * WORM_SIZE, m.energy);
     d[t + T_WORM_COUNT] = m.wormsPerTeam;
     if (!team) continue;
-    d[t + T_CONTROL] = team.control === 'human' ? 0 : SKILL[team.control] & 0xff;
+    d[t + T_CONTROL] = team.control === 'human' ? (m.net ? team.player ?? 0 : 0) : SKILL[team.control] & 0xff;
     d[t + T_WINS] = Math.max(0, Math.min(255, wins[i] ?? 0));
     putStr(d, t + T_NAME, NAME_MAX + 1, cleanName(team.name));
     putStr(d, t + T_SPEECH, SPEECH_MAX + 1, cleanSpeech(team.speech));
@@ -222,7 +285,7 @@ export function writeMatch(template: Uint8Array, m: Match, seed: number, land = 
   putU16(d, OFF_TURN_TIME, m.turnTime);
   d[OFF_WINS] = m.roundsToWin;
   putU32(d, OFF_SEED, seed >>> 0);
-  d[OFF_REPLAY_FLAG] = 0;
+  d[OFF_ME] = m.net ? m.net.me : 0;
   putStr(d, OFF_LAND, LAND_MAX + 1, land);
   d[OFF_REPLAY] = 0;
   if (detail !== undefined) d[OFF_DETAIL] = Math.max(0, Math.min(DETAIL_MAX, detail | 0));

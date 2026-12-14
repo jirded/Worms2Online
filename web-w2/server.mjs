@@ -1,6 +1,6 @@
 // A small local server for Worms 2 in the browser.
 //
-//   node web-w2/server.mjs --data "<Worms 2 folder>" [--port 8095] [--host 127.0.0.1]
+//   node web-w2/server.mjs --data "<Worms 2 folder>" [--port 8095] [--host 127.0.0.1] [--relay-tcp 8096]
 //
 // Serves the page (web-w2/dist), the game module (/game.wasm = out/web/w2.wasm) and the game
 // folder the way the host's I/O worker reads it (web/src/host/datacache.ts):
@@ -9,10 +9,13 @@
 //   /data/<path>             the file, with byte ranges
 // Every answer is cross-origin isolated (COOP/COEP), which SharedArrayBuffer needs.  The folder is read only.
 import http from 'node:http';
+import net from 'node:net';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRelay } from './relay.mjs';
+import { createLobby } from './lobby.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -124,6 +127,20 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, {}, String(e)); else res.end();
   }
 });
+// The relay of network matches (relay.mjs): the pages' games reach it as a WebSocket at /relay, from this
+// server's own pages only; --relay-tcp <port> also lets native builds on this machine into the same rooms.
+// The lobby (lobby.mjs: the list of rooms, a room's members and chat, the host's start) is a WebSocket at /lobby.
+const relay = createRelay({ log: s => console.log(`[relay] ${s}`) });
+const lobby = createLobby({ log: s => console.log(`[lobby] ${s}`) });
+server.on('upgrade', (req, socket, head) => {
+  let path = '', own = false;
+  try { path = new URL(req.url ?? '/', 'http://x').pathname; own = new URL(req.headers.origin ?? '').host === req.headers.host; } catch { /* no origin: not a page of ours */ }
+  if (own && path === '/relay') relay.ws(req, socket, head);
+  else if (own && path === '/lobby') lobby.ws(req, socket, head);
+  else socket.destroy();
+});
+const RELAY_TCP = +arg('--relay-tcp', '0');
+if (RELAY_TCP) net.createServer(s => relay.tcp(s)).listen(RELAY_TCP, '127.0.0.1', () => console.log(`relay for native builds: tcp://127.0.0.1:${RELAY_TCP}`));
 const t0 = Date.now();
 manifestCached().then(j => console.log(`game folder listed in ${((Date.now() - t0) / 1000).toFixed(1)} s (${(j.length / 1024).toFixed(0)} KiB)`), () => {});
 server.listen(PORT, HOST, () => {
