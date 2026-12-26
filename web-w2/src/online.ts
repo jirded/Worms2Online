@@ -21,6 +21,7 @@ import { defaultWorms, type Menu, type MenuState } from './menu';
 import { randomWorms } from './names';
 import type { Session } from './session';
 import { tx } from './i18n';
+import { track } from './track';
 
 /** a round, as the host sends it to every page of the room (its own too) */
 export interface Start {
@@ -384,6 +385,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
       made = made && isHost();
       sentMatch = '';
       log(`[online] in the room "${room!.name}" (${room!.id}) as ${members.find(x => x.id === you)?.name}${isHost() ? ', its host' : ''}`);
+      track('lobby-join', { host: isHost() ? 'yes' : 'no' });
       for (const t of menu.state().match.teams) if (t.player === DRAFT) t.player = you;     // one's own team has its number now
       view();
       if (isHost()) syncTeams();

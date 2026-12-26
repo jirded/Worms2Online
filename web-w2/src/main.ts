@@ -11,6 +11,7 @@
 // While a game runs: Home opens the page's bar (full screen, frame rate, quit).
 // Every log line also goes to the server (POST /log), which appends it to out/web-w2-browser.log.
 import { startGame, type RunningGame } from './game';
+import { track } from './track';
 import { mountMenu, LAST_TERRAIN } from './menu';
 import { mountLandscape, mountStars } from './landscape';
 import { renderRoster } from './roster';
@@ -350,6 +351,7 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
       onSize: (w, h) => { canvas.style.setProperty('--game-aspect', String(w / h)); log(`[page] the picture is ${w}x${h}`); },
     });
     (window as any).__game = g;
+    track('game-start', { mode: network ? 'online' : 'local' });
     say(t('Running.'), 'busy');
     let settle!: () => void;
     settled = new Promise(r => { settle = r; });
