@@ -22,7 +22,8 @@ await esbuild.build({
   outdir: DIST, bundle: true, format: 'esm', target: ['chrome140', 'firefox145'], sourcemap: true,
   minify: !process.env.NOMINIFY, logLevel: 'info', loader: { '.txt': 'text', '.png': 'dataurl' },
 });
-for (const f of ['index.html', 'style.css']) fs.copyFileSync(path.join(here, f), path.join(DIST, f));
+// with the page go its own pictures: the tab's icon, the phone's, and what a shared link shows
+for (const f of ['index.html', 'style.css', 'favicon.png', 'apple-touch-icon.png', 'og.png']) fs.copyFileSync(path.join(here, f), path.join(DIST, f));
 // the game's own sentences in the page's languages (gamelang.mjs): dist/gamelang/<code>.dw2lang
 const { buildLanguage, parseLanguage, parsePlaces } = await import('./gamelang.mjs');
 const places = parsePlaces(fs.readFileSync(path.join(here, 'gamelang/places.txt'), 'utf8'));
