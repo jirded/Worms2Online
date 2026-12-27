@@ -21,6 +21,8 @@
 // --site <name>   answer only for this host name (another gets 421)
 // --contact <a>   where rights holders write to: the page shows it as written (an address as a link to write to;
 //                 legal[at]worms.example stays plain text)
+// W2_DISCORD_WEBHOOK (the environment, not an argument: it is a secret)   a Discord channel's webhook: the rooms
+//                 without a password that wait for players are announced there, and taken away when they are gone
 import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -32,6 +34,7 @@ import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createRelay } from './relay.mjs';
 import { createLobby } from './lobby.mjs';
+import { createAnnouncer } from './announce.mjs';
 import { DEFAULT_FILES, defaultScheme } from './fescheme.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -235,7 +238,21 @@ const server = http.createServer(async (req, res) => {
 // gameRoom), and an address has a limit of sockets.
 const stamp = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 const relay = createRelay({ log: s => console.log(`${stamp()} [relay] ${s}`), roomOk: name => !PUBLIC || /^w2-[a-z0-9]{6}-[0-9a-f]{12}$/.test(name) });
-const lobby = createLobby({ log: s => console.log(`${stamp()} [lobby] ${s}`) });
+// A site with a Discord server: W2_DISCORD_WEBHOOK in the environment (a channel's webhook, a secret) has the
+// public rooms that wait for players announced there (announce.mjs).
+const lobbyLog = s => console.log(`${stamp()} [lobby] ${s}`);
+const announcer = createAnnouncer({ webhook: process.env.W2_DISCORD_WEBHOOK ?? '', site: SITE, log: lobbyLog });
+const lobby = createLobby({ log: lobbyLog, watch: announcer });
+if (announcer) {
+  console.log('rooms that wait for players are announced on Discord');
+  // stopping takes the announcements away: the rooms end with the server
+  let stopping = false;
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+    if (stopping) return;
+    stopping = true;
+    void Promise.race([announcer.end(), new Promise(r => setTimeout(r, 4000))]).finally(() => process.exit(0));
+  });
+}
 const sockets = new Map();           // address -> how many WebSockets it holds
 let socketsInAll = 0;
 server.on('upgrade', (req, socket, head) => {
@@ -248,7 +265,7 @@ server.on('upgrade', (req, socket, head) => {
   }
   sockets.set(who, has + 1); socketsInAll++;
   socket.once('close', () => { const n = (sockets.get(who) ?? 1) - 1; if (n > 0) sockets.set(who, n); else sockets.delete(who); socketsInAll--; });
-  (path === '/relay' ? relay : lobby).ws(req, socket, head);
+  if (path === '/relay') relay.ws(req, socket, head); else lobby.ws(req, socket, head, who);
 });
 const RELAY_TCP = +arg('--relay-tcp', '0');
 if (RELAY_TCP && !PUBLIC) net.createServer(s => relay.tcp(s)).listen(RELAY_TCP, '127.0.0.1', () => console.log(`relay for native builds: tcp://127.0.0.1:${RELAY_TCP}`));

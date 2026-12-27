@@ -240,3 +240,28 @@ test('what is not a message of the lobby closes the connection', () => {
   a.say({ t: 'nonsense' });
   assert.equal(a.closed, true);
 });
+
+test('a watcher hears of a room when it is made and when it is gone, and can ask how it is now', () => {
+  const heard = [];
+  let n = 0;
+  const lobby = createLobby({ id: () => `room${++n}`, watch: { made: (id, who, still) => heard.push({ made: id, who, still }), gone: id => heard.push({ gone: id }) } });
+  const page = who => { const c = lobby.attach(() => {}, () => {}, who); return { say: m => c.onMessage(m), close: () => c.onClose() }; };
+  const a = page('1.2.3.4'), b = page('5.6.7.8');
+  a.say({ t: 'create', name: 'Friday', player: 'Anna', max: 2 });
+  assert.equal(heard.length, 1);
+  assert.equal(heard[0].made, 'room1');
+  assert.equal(heard[0].who, '1.2.3.4');
+  assert.deepEqual(heard[0].still(), { id: 'room1', name: 'Friday', host: 'Anna', players: 1, max: 2, locked: false, playing: false, level: '' });
+  b.say({ t: 'join', id: 'room1', player: 'Bob' });
+  assert.equal(heard.length, 1);                                             // joining is not the watcher's business
+  assert.equal(heard[0].still().players, 2);
+  a.close();
+  assert.equal(heard.length, 1);                                             // Bob is still in it
+  assert.equal(heard[0].still().host, 'Bob');
+  b.say({ t: 'leave' });
+  assert.deepEqual(heard[1], { gone: 'room1' });
+  assert.equal(heard[0].still(), null);
+  // a room with a password is the watcher's to judge: it is told, and sees the lock
+  a.say({ t: 'create', player: 'Anna', password: 'secret' });
+  assert.equal(heard[2].still().locked, true);
+});

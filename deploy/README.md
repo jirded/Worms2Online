@@ -95,6 +95,23 @@ systemctl restart worms2-web
 
 A restart ends the rooms and the matches being played: the players' pages say that the connection was lost.
 
+## Rooms announced on a Discord server (if the site has one)
+
+A room without a password that still waits for players a quarter of a minute after it was made is announced in a
+Discord channel, with its name, who made it and the link to join; when the room is gone, so is the message
+(`web-w2/announce.mjs`). At most one room a minute, and one of an address in ten minutes.
+
+In Discord: the channel's settings, Integrations, Webhooks, New Webhook, Copy Webhook URL. That address is a
+secret (whoever has it can post to the channel): it goes into the service's environment and nowhere else.
+
+```sh
+echo 'W2_DISCORD_WEBHOOK=https://discord.com/api/webhooks/...' >> /srv/worms2/env
+chmod 600 /srv/worms2/env
+systemctl restart worms2-web
+```
+
+The server's log then says `rooms that wait for players are announced on Discord`.
+
 ## Checking it
 
 - `https://<the site>/` shows the choice of a local or an online game; the browser's console has no errors;

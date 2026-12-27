@@ -62,13 +62,15 @@ function cleanTeam(t) {
  *  (a file of the game folder; '' the folder's own) */
 const levelOf = state => state && typeof state === 'object' && typeof state.level === 'string' ? state.level.slice(0, 200) : '';
 
-export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(6)].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 30]).join('') } = {}) {
+/** `watch`: somebody who wants to know of the rooms (announce.mjs): made(id, who, still) when a room is made, `who`
+ *  the address it was made from and still() the room as the list has it now (null when it is gone); gone(id) */
+export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(6)].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 30]).join(''), watch = null } = {}) {
   const rooms = new Map();
   const watchers = new Set();          // connections that asked for the list and are in no room
   let listTimer = null;
 
-  const listing = () => ({ t: 'rooms', rooms: [...rooms.values()].map(r => ({
-    id: r.id, name: r.name, host: r.members.get(r.host)?.name ?? '', players: r.members.size, max: r.max, locked: !!r.password, playing: r.playing, level: levelOf(r.state) })) });
+  const listed = r => ({ id: r.id, name: r.name, host: r.members.get(r.host)?.name ?? '', players: r.members.size, max: r.max, locked: !!r.password, playing: r.playing, level: levelOf(r.state) });
+  const listing = () => ({ t: 'rooms', rooms: [...rooms.values()].map(listed) });
   function listChanged() {
     if (listTimer) return;
     listTimer = setTimeout(() => { listTimer = null; const m = listing(); for (const w of watchers) w.send(m); }, 100);
@@ -82,8 +84,9 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
   }
   const membersOf = r => [...r.members.values()].map(m => ({ id: m.id, name: m.name, team: m.team, ready: m.ready }));
 
-  /** a new connection: give it the way to send it an object and to close it; hand it what comes */
-  function attach(sendObj, close) {
+  /** a new connection: give it the way to send it an object and to close it; hand it what comes.  `who`: the
+   *  address it comes from (for the watcher alone) */
+  function attach(sendObj, close, who = '') {
     const me = { send: sendObj, room: null, id: 0, name: '', team: null, ready: false, chats: [] };
     // a refusal: the sentence in English (`text`), and for a page in another language the sentence with {0}
     // where a value goes (`say`) and the values (`args`): the page's own table translates it (src/i18n.ts)
@@ -103,7 +106,7 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
       me.room = null;
       room.members.delete(me.id);
       log(`room ${room.id} "${room.name}": ${me.name} left (${room.members.size} in it)`);
-      if (!room.members.size) rooms.delete(room.id);
+      if (!room.members.size) { rooms.delete(room.id); watch?.gone(room.id); }
       else {
         if (room.host === me.id) { room.host = Math.min(...room.members.keys()); log(`room ${room.id}: ${room.members.get(room.host).name} is the host now`); }
         const m = { t: 'members', members: membersOf(room), host: room.host, went: me.id };
@@ -137,6 +140,7 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
           enter(r, player, m.team);
           r.host = me.id;
           log(`room ${r.id} "${r.name}": made by ${player}${password ? ' (with a password)' : ''}`);
+          watch?.made(r.id, who, () => rooms.get(r.id) === r ? listed(r) : null);
         } else {
           const r = rooms.get(String(m.id ?? ''));
           if (!r) return err('gone', 'That room is not there any more.');
@@ -199,14 +203,14 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
   }
 
   /** a WebSocket of the page (an HTTP server's 'upgrade'): each text message is a JSON object */
-  function ws(req, socket, head) {
+  function ws(req, socket, head, who = '') {
     let m = null;
     const c = acceptWs(req, socket, head, {
       max: MAX_MESSAGE,
       onMessage: (data, text) => { let o = null; try { o = text ? JSON.parse(data.toString('utf8')) : null; } catch { /* not JSON */ } if (o) m.onMessage(o); else c.close(); },
       onClose: () => m?.onClose(),
     });
-    if (c) m = attach(o => c.send(JSON.stringify(o)), () => c.close());
+    if (c) m = attach(o => c.send(JSON.stringify(o)), () => c.close(), who);
   }
   return { attach, ws, rooms };
 }
