@@ -28,6 +28,7 @@ import { randomWorms } from './names';
 import type { Session } from './session';
 import { tx } from './i18n';
 import { track } from './track';
+import type { Count, Mode } from './playing';
 import { LAND_PREFIX, ROOM_LAND } from './lands';
 import { ONLINE_MAX, TEXT_MAX, packedBytes } from './landsrc';
 
@@ -87,6 +88,8 @@ export interface Online {
   /** the room's terrain this page holds was made, refused or let go: the menu names it, the status line follows,
    *  and a host's state carries it (or no more) */
   landChanged(): void;
+  /** a game runs on this page now (null: none any more): the server counts who plays */
+  playing(mode: Mode | null): void;
 }
 export interface OnlineHooks {
   menu: Menu;
@@ -97,6 +100,8 @@ export interface OnlineHooks {
   onIdle(): void;
   /** the view, host or not, who is in the room: the page's layout, Play and the status line follow */
   onChange(): void;
+  /** how many play right now; null: not known (no connection) */
+  onCount(c: Count | null): void;
   /** what a terrain is called (its file in the game folder, '' the folder's own) */
   terrainName(level: string): string;
   /** show that terrain's picture large */
@@ -185,6 +190,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   let rooms: RoomInfo[] = [];
   let room: { id: string; name: string; locked: boolean; max: number; password: string } | null = null;
   let members: Member[] = [], host = 0, you = 0, playing = false;
+  let mode: Mode | null = null;                           // the game that runs on this page, as the server is told
   let made = false;                                       // the room is one this page made: its match is the one kept for online play
   let local: MenuState | null = null;                     // the local game's menu, put aside while this panel is shown
   let asking: RoomInfo | null = null, pendingPassword = '', note = '', noteBad = false;
@@ -454,6 +460,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
         else { inviteTried = true; join(r, invitePassword); }
       }
       render(); break;
+    case 'count': h.onCount({ local: m.local, online: m.online }); break;
     case 'joined':
       if (shown === 'off') show('rooms');
       room = { ...m.room, password: pendingPassword }; you = m.you; host = m.host; members = m.members ?? []; playing = !!m.playing;
@@ -496,11 +503,12 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     try { sock = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lobby`); }
     catch { link = 'none'; render(); return; }
     let opened = false;
-    sock.onopen = () => { opened = true; link = 'open'; retry = 1000; send({ t: 'list' }); render(); };
+    sock.onopen = () => { opened = true; link = 'open'; retry = 1000; send({ t: 'list' }); if (mode) send({ t: 'game', mode }); render(); };
     sock.onmessage = e => { let m: any = null; try { m = JSON.parse(String(e.data)); } catch { /* not ours */ } if (m && typeof m.t === 'string') onMessage(m); };
     sock.onclose = () => {
       if (ws !== sock) return;
       ws = null; rooms = [];
+      h.onCount(null);
       left(tx('The connection to the room was lost.'));
       // a server without a lobby refuses at once: say so and look again only now and then
       link = opened ? 'connecting' : 'none';
@@ -515,6 +523,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
 
   return {
     view: () => room ? 'room' : shown, show,
+    playing(now) { mode = now; send({ t: 'game', mode }); },
     inRoom: () => !!room, isHost, me: () => you, invitation,
     ready: () => !!members.find(m => m.id === you)?.ready,
     setReady(on) { if (room && !isHost() && !(on && landWhy())) send({ t: 'ready', ready: on }); },   // not to a terrain it cannot play

@@ -265,3 +265,46 @@ test('a watcher hears of a room when it is made and when it is gone, and can ask
   a.say({ t: 'create', player: 'Anna', password: 'secret' });
   assert.equal(heard[2].still().locked, true);
 });
+
+const nextCount = () => new Promise(r => setTimeout(r, 1150));   // the count goes out at most once a second
+const count = p => { const m = p.last('count'); return m && [m.local, m.online]; };
+
+test('the count: who asks for the list learns how many play, here and online', async () => {
+  const { page } = setup(), a = page(), b = page(), w = page();
+  w.say({ t: 'list' });
+  assert.deepEqual(count(w), [0, 0]);
+  a.say({ t: 'game', mode: 'local' });
+  a.say({ t: 'game', mode: 'local' });                    // said twice: still one
+  b.say({ t: 'game', mode: 'online' });
+  await nextCount();
+  assert.deepEqual(count(w), [1, 1]);
+  assert.equal(w.got.filter(m => m.t === 'count').length, 2, 'a burst is one message');
+  const late = page();
+  late.say({ t: 'list' });
+  assert.deepEqual(count(late), [1, 1]);
+  a.say({ t: 'game', mode: null });
+  b.close();                                              // a page closed in the middle of its game
+  await nextCount();
+  assert.deepEqual(count(w), [0, 0]);
+});
+
+test('the count: a mode that is none counts as not playing', () => {
+  const { page } = setup(), a = page(), w = page();
+  for (const mode of ['chess', 5, {}, 'constructor', undefined]) { a.say({ t: 'game', mode: 'local' }); a.say({ t: 'game', mode }); }
+  w.say({ t: 'list' });
+  assert.deepEqual(count(w), [0, 0]);
+  assert.equal(a.closed, false);
+});
+
+test('the count: the members of a room are counted while they play, not while they wait', () => {
+  const { page } = setup(), a = page(), b = page(), w = page(), w2 = page();
+  a.say({ t: 'create', player: 'Anna' });
+  b.say({ t: 'join', id: 'room1', player: 'Bob' });
+  w.say({ t: 'list' });
+  assert.deepEqual(count(w), [0, 0]);
+  a.say({ t: 'game', mode: 'online' });
+  b.say({ t: 'game', mode: 'online' });
+  b.say({ t: 'leave' });                                  // out of the room, its game still runs
+  w2.say({ t: 'list' });
+  assert.deepEqual(count(w2), [0, 2]);
+});

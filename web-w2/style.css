@@ -124,6 +124,10 @@ body[data-view="room"] #backrow { display: none; }           /* out of a room: "
 .choice:active { transform: translateY(2px); }
 .choice strong { font-size: 30px; line-height: 1.1; font-weight: 800; }
 .choice span { color: var(--dim); max-width: 36ch; }
+/* how many play right now (main.ts showCount): a green dot and the number */
+.choice .playing { color: var(--text); font-weight: 700; }
+.choice .playing::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; background: #5fd35f; }
+.choice .playing[hidden] { display: none; }
 /* the third choice, not a game: a lower box under the two */
 .choice[hidden] { display: none; }
 .choice.wide { grid-column: 1 / -1; min-height: 0; padding: 20px 28px 22px; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 20px; }

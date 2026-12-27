@@ -14,6 +14,7 @@
 //                 mine {speech?, worms?}         my team's voices, my worms' names are these now: everybody gets
 //                                                `members`
 //                 chat {text}
+//                 game {mode}                    a game runs on this page now: 'local' or 'online'; null: none any more
 //                 ready {ready}                  I am ready for the host's match (true), or not after all
 //                 state {state, reset?}          host only: the match as set up now; kept for whoever joins.
 //                                                `reset`: it is another match now, nobody is ready any more
@@ -26,6 +27,8 @@
 //                 joined {room: {id, name, locked, max}, you, host, members: [{id, name, team, ready}], state, playing}
 //                 members {members, host, came?, went?}       who is in the room now; `host` a member's id
 //                 chat {from, name, text}   state {state}   start {start}   idle
+//                 count {local, online}     how many pages play now (with the list, and to whoever asked for it when
+//                                                it changes, at most once a second)
 //                 error {code, text, say, args}  code: name, password, full, gone, playing, taken, host, ready;
 //                                                text: the sentence in English; say, args: the same with {0}
 //                                                for a value, and the values (a page in another language)
@@ -68,6 +71,8 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
   const rooms = new Map();
   const watchers = new Set();          // connections that asked for the list and are in no room
   let listTimer = null;
+  const playing = { local: 0, online: 0 };                // the pages a game runs on, by its kind
+  let countTimer = null;
 
   const listed = r => ({ id: r.id, name: r.name, host: r.members.get(r.host)?.name ?? '', players: r.members.size, max: r.max, locked: !!r.password, playing: r.playing, level: levelOf(r.state) });
   const listing = () => ({ t: 'rooms', rooms: [...rooms.values()].map(listed) });
@@ -75,6 +80,12 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
     if (listTimer) return;
     listTimer = setTimeout(() => { listTimer = null; const m = listing(); for (const w of watchers) w.send(m); }, 100);
     listTimer.unref?.();
+  }
+  const counted = () => ({ t: 'count', ...playing });
+  function countChanged() {
+    if (countTimer) return;
+    countTimer = setTimeout(() => { countTimer = null; const m = counted(); for (const w of watchers) w.send(m); }, 1000);
+    countTimer.unref?.();
   }
   /** nobody is ready any more: everybody in the room is told, if it changes anything */
   function unready(r) {
@@ -87,7 +98,7 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
   /** a new connection: give it the way to send it an object and to close it; hand it what comes.  `who`: the
    *  address it comes from (for the watcher alone) */
   function attach(sendObj, close, who = '') {
-    const me = { send: sendObj, room: null, id: 0, name: '', team: null, ready: false, chats: [] };
+    const me = { send: sendObj, room: null, id: 0, name: '', team: null, ready: false, chats: [], mode: null };
     // a refusal: the sentence in English (`text`), and for a page in another language the sentence with {0}
     // where a value goes (`say`) and the values (`args`): the page's own table translates it (src/i18n.ts)
     const err = (code, say, ...args) => sendObj({ t: 'error', code, text: say.replace(/\{(\d)\}/g, (m, i) => String(args[+i] ?? m)), say, args });
@@ -115,6 +126,16 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
       listChanged();
     }
 
+    /** what runs on this page: 'local', 'online', or null (anything else counts as null) */
+    function plays(mode) {
+      const now = mode === 'local' || mode === 'online' ? mode : null;
+      if (now === me.mode) return;
+      if (me.mode) playing[me.mode]--;
+      if (now) playing[now]++;
+      me.mode = now;
+      countChanged();
+    }
+
     let tokens = 60, last = Date.now();                   // 30 messages a second, 60 in a burst: more is no page of ours
     function onMessage(m) {
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return close();
@@ -124,8 +145,9 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
       const room = me.room;
       switch (m.t) {
       case 'list':
-        if (!room) { watchers.add(me); sendObj(listing()); }
+        if (!room) { watchers.add(me); sendObj(listing()); sendObj(counted()); }
         return;
+      case 'game': plays(m.mode); return;
       case 'create': case 'join': {
         if (room) return err('taken', 'You are in a room already.');
         const player = cleanPlayer(m.player);
@@ -199,7 +221,7 @@ export function createLobby({ log = () => {}, id = () => [...crypto.randomBytes(
       default: return close();
       }
     }
-    return { onMessage, onClose() { watchers.delete(me); leave(); } };
+    return { onMessage, onClose() { watchers.delete(me); plays(null); leave(); } };
   }
 
   /** a WebSocket of the page (an HTTP server's 'upgrade'): each text message is a JSON object */

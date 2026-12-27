@@ -13,6 +13,7 @@ export const cs: Table = {
   'At this computer: against the computer, or taking turns with friends beside you.': 'U tohoto počítače: proti počítači, nebo se střídej s kamarády vedle sebe.',
   'Online game': 'Online hra',
   'Against other people: join a room from the list, or make your own.': 'Proti dalším lidem: připoj se do místnosti ze seznamu, nebo si založ vlastní.',
+  '{0} playing now': (n: number) => `právě ${pl(n, 'hraje', 'hrají', 'hraje')} ${n}`,
   '← Back': '← Zpět',
   'Team': 'Tým',
   'Worms left': 'Zbývá červů',

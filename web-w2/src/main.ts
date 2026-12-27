@@ -14,6 +14,7 @@
 // Every log line also goes to the server (POST /log), which appends it to out/web-w2-browser.log.
 import { startGame, type RunningGame } from './game';
 import { track } from './track';
+import { countLine, type Count } from './playing';
 import { mountMenu, LAST_TERRAIN } from './menu';
 import { mountLandscape, mountStars } from './landscape';
 import { renderRoster } from './roster';
@@ -632,11 +633,13 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
     });
     (window as any).__game = g;
     track('game-start', { mode: network ? 'online' : 'local' });
+    online?.playing(network ? 'online' : 'local');
     say(t('Running.'), 'busy');
     let settle!: () => void;
     settled = new Promise(r => { settle = r; });
     void g.exited.then(code => {
       game = null; (window as any).__game = null;
+      online?.playing(null);
       stage.hidden = true; start.hidden = false; bar.hidden = true;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       say(code === 0 ? t('The game ended.') : code === -1 ? t('The game was stopped.') : t('The game ended with code {0}.', code), code > 0 ? 'bad' : 'idle');
@@ -664,11 +667,19 @@ function afterGame() {
 playBtn.addEventListener('click', () => void play());
 endBtn.addEventListener('click', () => { if (!game && !busy) { setSession(null); resultEl.hidden = true; online?.idle(); ready(); } });
 
+/** how many play right now, in the two choices of the start page; nobody, or not known: no line */
+function showCount(c: Count | null) {
+  for (const kind of ['local', 'online'] as const) {
+    const e = $(`playing-${kind}`), line = countLine(c?.[kind]);
+    e.textContent = line; e.hidden = !line;
+  }
+}
 // ---- online play: the list of rooms, a room (online.ts)
 online = mountOnline($('online'), {
   menu, log,
   onStart: s => void roomRound(s),
   onIdle: roomIdle,
+  onCount: showCount,
   onChange: () => { refresh(); if (!game && !busy) ready(); },
   terrainName,
   preview: level => { const f = level || (folder ? findFile(folder.m, 'data/land.dat') : null); if (f) terrain.preview(f, terrainName(level)); },

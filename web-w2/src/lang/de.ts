@@ -10,6 +10,7 @@ export const de: Table = {
   'At this computer: against the computer, or taking turns with friends beside you.': 'An diesem Computer: gegen den Computer oder abwechselnd mit Freunden neben dir.',
   'Online game': 'Online-Spiel',
   'Against other people: join a room from the list, or make your own.': 'Gegen andere Leute: tritt einem Raum aus der Liste bei oder eröffne deinen eigenen.',
+  '{0} playing now': (n: number) => `${n} ${n === 1 ? 'spielt' : 'spielen'} gerade`,
   '← Back': '← Zurück',
   'Team': 'Team',
   'Worms left': 'Würmer übrig',
