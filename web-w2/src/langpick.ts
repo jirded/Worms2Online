@@ -2,6 +2,7 @@
 // and its own name) and opens a list of them all.  A list of the page's own, not a <select>: a browser draws no
 // pictures in a select's options.  The flags are drawn here (no image is downloaded).
 // Keys: Enter, Space or an arrow opens it; the arrows, Home and End move; Enter or Space chooses; Escape closes.
+import { track } from './track';
 import { LANGS, chooseLanguage, language, tx, type Lang } from './i18n';
 
 /** the flags, 3 wide to 2 high.  English has the United Kingdom's: the game is from there. */
@@ -63,7 +64,7 @@ export function mountLanguagePicker(root: HTMLElement): LanguagePicker {
     list.hidden = true; button.setAttribute('aria-expanded', 'false');
     if (back) button.focus();
   }
-  function choose(code: Lang) { close(true); chooseLanguage(code); }
+  function choose(code: Lang) { close(true); if (code !== now.code) track('language', { from: now.code, to: code }); chooseLanguage(code); }
 
   button.addEventListener('click', () => { if (isOpen()) close(); else open(); });
   button.addEventListener('keydown', e => {

@@ -28,6 +28,7 @@ import { randomWorms } from './names';
 import type { Session } from './session';
 import { tx } from './i18n';
 import { track } from './track';
+import { yn } from './trackdata';
 import type { Count, Mode } from './playing';
 import { LAND_PREFIX, ROOM_LAND } from './lands';
 import { ONLINE_MAX, TEXT_MAX, packedBytes } from './landsrc';
@@ -191,11 +192,13 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   let room: { id: string; name: string; locked: boolean; max: number; password: string } | null = null;
   let members: Member[] = [], host = 0, you = 0, playing = false;
   let mode: Mode | null = null;                           // the game that runs on this page, as the server is told
+  let cameIn = 0, waitFrom = 0, matches = 0;              // for the statistics: when into the room, since when no match, how many played
   let made = false;                                       // the room is one this page made: its match is the one kept for online play
   let local: MenuState | null = null;                     // the local game's menu, put aside while this panel is shown
   let asking: RoomInfo | null = null, pendingPassword = '', note = '', noteBad = false;
   let banks: string[] = [], hearBank: ((bank: string) => void) | null = null;
   const chat: { name: string; text: string }[] = [];
+  if (invited) track('invite-open');
 
   const send = (m: object) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
   const isHost = () => !!room && host === you;
@@ -305,6 +308,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   inviteBtn.addEventListener('click', () => {
     if (!room) return;
     const url = invitation();
+    track('invite-copy', { private: yn(room.locked) });
     void navigator.clipboard.writeText(url).then(
       () => say(room?.password ? tx('The invitation is copied. It carries the room\'s password: whoever has the link gets in.') : tx('The invitation is copied: send the link to whoever is to join.')),
       () => say(tx('Copy this link: {0}', url)));
@@ -428,6 +432,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   /** out of the room: back to the list */
   function left(why: string) {
     if (!room) return;
+    track('room-leave', { host: yn(isHost()), members: members.length, seconds: Math.round((performance.now() - cameIn) / 1000), matches, why: why ? 'lost' : 'left' });
     room = null; members = []; chat.length = 0; playing = false; asking = null; made = false;
     taken = null; h.takeLand(null);                       // nothing of the room's terrain stays
     shown = 'rooms';
@@ -468,7 +473,9 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
       made = made && isHost();
       sentMatch = ''; taken = null;
       log(`[online] in the room "${room!.name}" (${room!.id}) as ${members.find(x => x.id === you)?.name}${isHost() ? ', its host' : ''}`);
-      track('lobby-join', { host: isHost() ? 'yes' : 'no' });
+      cameIn = waitFrom = performance.now(); matches = 0;
+      if (isHost()) track('room-create', { private: yn(room!.locked), size: room!.max });
+      track('lobby-join', { host: yn(isHost()), private: yn(room!.locked), size: room!.max, members: members.length, invited: yn(!!invited && room!.id === invited) });
       for (const t of menu.state().match.teams) if (t.player === DRAFT) t.player = you;     // one's own team has its number now
       view();
       if (isHost()) syncTeams();
@@ -487,9 +494,12 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     }
     case 'chat': chat.push({ name: m.name, text: m.text }); if (chat.length > 200) chat.splice(0, 50); render(); break;
     case 'state': if (!isHost()) takeState(m.state); break;
-    case 'start': playing = true; if (m.start) h.onStart(m.start as Start); break;
-    case 'idle': playing = false; h.onIdle(); break;
+    case 'start':
+      if (!playing) { matches++; track('room-match', { host: yn(isHost()), members: members.length, waitSeconds: Math.round((performance.now() - waitFrom) / 1000) }); }
+      playing = true; if (m.start) h.onStart(m.start as Start); break;
+    case 'idle': playing = false; waitFrom = performance.now(); h.onIdle(); break;
     case 'error':
+      track('room-refused', { code: String(m.code) });
       if (m.code === 'password' && !asking) asking = rooms.find(r => r.id === invited) ?? null;
       if (shown === 'new' && m.code === 'name') show('rooms');
       // the lobby's sentence in the page's language: its English and its values come with it
@@ -508,6 +518,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     sock.onclose = () => {
       if (ws !== sock) return;
       ws = null; rooms = [];
+      if (opened) track('connection-lost', { room: yn(room), playing: mode ?? 'no' });
       h.onCount(null);
       left(tx('The connection to the room was lost.'));
       // a server without a lobby refuses at once: say so and look again only now and then
@@ -543,7 +554,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     setVoices(b, hear) { banks = b; hearBank = hear; voiceOptions(); },
     refresh: render,
     start(s) { send({ t: 'start', start: s }); },
-    idle() { if (isHost() && playing) { playing = false; send({ t: 'idle' }); } },
+    idle() { if (isHost() && playing) { playing = false; waitFrom = performance.now(); send({ t: 'idle' }); } },
     landChanged() { if (room) { view(); menuChanged(); } h.onChange(); },
   };
 }

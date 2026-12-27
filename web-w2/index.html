@@ -22,8 +22,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/main.js"></script>
-<!-- the visit statistics (Umami, stats.jiridedic.eu) through this site's own /u/: src/track.ts -->
-<script defer src="/u/script.js" data-website-id="dda708b7-f5a9-4ba6-92b4-7921e8ccde7f" data-host-url="https://worms2.online/u" data-domains="worms2.online"></script>
+<!-- the visit statistics (Umami, stats.jiridedic.eu) through this site's own /u/: src/track.ts.
+     Without the address's part after #: an invitation has the room's password there -->
+<script defer src="/u/script.js" data-website-id="dda708b7-f5a9-4ba6-92b4-7921e8ccde7f" data-host-url="https://worms2.online/u" data-domains="worms2.online" data-exclude-hash="true" data-performance="true"></script>
 </head>
 <body data-view="home">
 
@@ -110,6 +111,7 @@
         with its picture, sound and input reimplemented for the page.</p>
       <p data-t>Worms 2 is Team17's game. This is a fan project, not affiliated with or endorsed by Team17.</p>
       <p><span data-t>While playing,</span> <kbd>Home</kbd> <span data-t>opens the page's bar: full screen, frame rate, quit.</span></p>
+      <p data-t>The site counts visits and games without cookies. Names, chat and passwords are not in the statistics.</p>
       <p id="rights" hidden><span data-t>Rights holders:</span> <a id="rights-contact" href="#"></a></p>
       <!-- where the players meet; the list of rooms shows this link too (src/online.ts takes it from here) -->
       <p class="meet"><span data-t>Looking for somebody to play with, found a bug or have an idea?</span>

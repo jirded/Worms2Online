@@ -6,6 +6,7 @@
 // of the game's is in the page's own files, and a row of <video preload="metadata"> elements would each hold a
 // connection to the server.
 import { t, tn } from './i18n';
+import { track } from './track';
 
 export interface Movie {
   /** the file's path in the game folder */
@@ -130,6 +131,7 @@ export function mountMovies(root: HTMLElement, dataUrl: (path: string) => string
     const m = list[i];
     if (!m) return;
     index = i; all = every; error = '';
+    track('movie-play', { movie: m.path.replace(/\.mp4$/i, '').toLowerCase(), row: every ? 'yes' : 'no' });
     title.textContent = t(m.title);
     count.textContent = t('{0} of {1}', i + 1, list.length);
     prev.disabled = i === 0; next.disabled = i === list.length - 1;

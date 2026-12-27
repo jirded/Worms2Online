@@ -8,6 +8,7 @@ const pl = (n: number, one: string, few: string, many: string) => n === 1 ? one 
 export const cs: Table = {
   // ---- index.html
   'Fan project. Not affiliated with or endorsed by Team17.': 'Fanouškovský projekt. Není spojen se společností Team17 ani nemá její podporu.',
+  'The site counts visits and games without cookies. Names, chat and passwords are not in the statistics.': 'Web počítá návštěvy a hry bez cookies. Jména, chat ani hesla ve statistikách nejsou.',
   'What to play': 'Co hrát',
   'Local game': 'Místní hra',
   'At this computer: against the computer, or taking turns with friends beside you.': 'U tohoto počítače: proti počítači, nebo se střídej s kamarády vedle sebe.',

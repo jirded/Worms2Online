@@ -5,6 +5,7 @@ import type { Table } from '../i18n';
 export const de: Table = {
   // ---- index.html
   'Fan project. Not affiliated with or endorsed by Team17.': 'Fanprojekt. Steht in keiner Verbindung zu Team17 und wird von Team17 nicht unterstützt.',
+  'The site counts visits and games without cookies. Names, chat and passwords are not in the statistics.': 'Die Seite zählt Besuche und Spiele ohne Cookies. Namen, Chat und Passwörter stehen nicht in der Statistik.',
   'What to play': 'Was spielen',
   'Local game': 'Lokales Spiel',
   'At this computer: against the computer, or taking turns with friends beside you.': 'An diesem Computer: gegen den Computer oder abwechselnd mit Freunden neben dir.',

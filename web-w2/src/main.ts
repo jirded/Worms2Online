@@ -13,7 +13,8 @@
 // While a game runs: Home opens the page's bar (full screen, frame rate, quit).
 // Every log line also goes to the server (POST /log), which appends it to out/web-w2-browser.log.
 import { startGame, type RunningGame } from './game';
-import { track } from './track';
+import { flushTracks, track } from './track';
+import { endData, startData } from './trackdata';
 import { countLine, type Count } from './playing';
 import { mountMenu, LAST_TERRAIN } from './menu';
 import { mountLandscape, mountStars } from './landscape';
@@ -26,7 +27,7 @@ import { LAND_PREFIX, ROOM_LAND, keepMade, landProblem, landsForMenu, openLands,
 import { GEN, generate, PLACES_MIN } from './landgen';
 import { fileSum, NAME_MAX, ONLINE_MAX, packedBytes, unpackLand, type LandSource } from './landsrc';
 import { fromBase64, mountOnline, netMatch, toBase64, type Online, type Start } from './online';
-import { afterRound, newSession, score, type Session } from './session';
+import { afterRound, newSession, score, type Outcome, type Session } from './session';
 import type { RoundStats } from './stats';
 import { tracksOf } from './music';
 import { language, t, translatePage } from './i18n';
@@ -148,6 +149,7 @@ function go(to: Place): boolean {
  *  takes it back with the same button. */
 function refresh() {
   const v = viewNow(), inRoom = place === 'online' && !!online?.inRoom(), guest = inRoom && !online!.isHost();
+  if (v !== document.body.dataset.view) track('view', { view: v });
   document.body.dataset.view = v;
   const saysReady = guest && !session;
   playBtn.disabled = busy || place === 'home' || place === 'movies' || place === 'lands' || place === 'editor' || (place === 'online' && !inRoom) || (guest && !!session);
@@ -169,12 +171,13 @@ function setSession(s: Session | null) {
   refresh();
 }
 /** a round has ended with the game's own exit: count it and say what comes next */
-async function roundOver() {
-  if (!session) return;
+async function roundOver(): Promise<{ kind: Outcome['kind']; stats: RoundStats | null } | null> {
+  if (!session) return null;
   const r = await readRound(log), round = session.round, o = afterRound(session, r);
   log(`[page] round ${round}: ${o.text} ${score(session)}`);
   if (o.kind === 'round' || o.kind === 'draw') { showResult(t('round {0}', round), o.text, r); setSession(session); say(t('Ready for the next round.')); }
   else { showResult(o.kind === 'match' ? t('match over') : t('round {0}', round), o.text, r); setSession(null); say(o.kind === 'match' ? t('The match is over.') : t('The match was ended.')); }
+  return { kind: o.kind, stats: r };
 }
 
 // ---- the match menu; the game folder's list (for the terrains and the template of game.dat) comes from the server
@@ -570,6 +573,7 @@ async function startRound(start: Start) {
       land = made.file;
     } catch (e) {
       log(`[page] the round's terrain cannot be played here: ${e instanceof Error ? e.message : e}`);
+      track('game-fail', { mode: 'online', stage: 'terrain', error: 'differs' });
       roundRefused = t('This terrain came out differently here: load the page again.');
       if (!game) { busy = false; refresh(); }
       say(roundRefused, 'bad');
@@ -600,6 +604,8 @@ function roomIdle() {
 async function run(prepare: (folder: Manifest) => Promise<void>, network = false) {
   if (game) return;
   busy = true; refresh();
+  const mode = network ? 'online' : 'local', pressed = performance.now();
+  let reached = 'module';                                  // how far the start came, for the statistics
   // inside the click (when there was one): the sound may start
   const audio = new AudioContext({ latencyHint: 'interactive' });
   try {
@@ -614,7 +620,9 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
       module = await WebAssembly.compileStreaming(res);
     }
     say(t('Setting up the match…'), 'busy');
+    reached = 'folder';
     const folder = await gameFolder();
+    reached = 'match';
     await prepare(folder);
     resultEl.hidden = true;
     say(t('Starting…'), 'busy');
@@ -626,28 +634,40 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
     canvas.classList.toggle('smooth', display.smooth);
     for (const e of q.getAll('env')) { const i = e.indexOf('='); if (i > 0) env[e.slice(0, i)] = e.slice(i + 1); }
     stage.hidden = false; start.hidden = true;
+    reached = 'game';
     const g = game = await startGame({
       module, canvas, audio, env, log, network,
       tracks: tracksOf(folder.files.map(f => f.p)), musicVolume: menu.state().music / 100,
       onSize: (w, h) => { canvas.style.setProperty('--game-aspect', String(w / h)); log(`[page] the picture is ${w}x${h}`); },
     });
     (window as any).__game = g;
-    track('game-start', { mode: network ? 'online' : 'local' });
-    online?.playing(network ? 'online' : 'local');
+    // the match as it is played: the menu's, which the match locks (in a room the host's, which a guest's menu shows)
+    const played = structuredClone(menu.state()), me = online?.me() ?? 0, host = !!online?.isHost(), began = performance.now(), fps: number[] = [];
+    track('game-start', startData(played, { mode, round: session?.round ?? 1, players: online?.players().length ?? 0, host, loadSeconds: (began - pressed) / 1000, lang: language() }));
+    // the frame rate now and then, while the page is looked at (a hidden one shows no frames)
+    const sampling = setInterval(() => { if (!document.hidden && performance.now() - began > 10000) fps.push(g.fps()); if (fps.length > 1000) fps.shift(); }, 5000);
+    // the page closed in the middle of the game
+    const leaving = () => track('game-leave', { mode, seconds: Math.round((performance.now() - began) / 1000) });
+    window.addEventListener('pagehide', leaving, { once: true });
+    online?.playing(mode);
     say(t('Running.'), 'busy');
     let settle!: () => void;
     settled = new Promise(r => { settle = r; });
     void g.exited.then(code => {
       game = null; (window as any).__game = null;
       online?.playing(null);
+      clearInterval(sampling); window.removeEventListener('pagehide', leaving);
+      const seconds = (performance.now() - began) / 1000;
       stage.hidden = true; start.hidden = false; bar.hidden = true;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       say(code === 0 ? t('The game ended.') : code === -1 ? t('The game was stopped.') : t('The game ended with code {0}.', code), code > 0 ? 'bad' : 'idle');
-      void (code === 0 ? roundOver() : Promise.resolve(setSession(null))).catch(e => { log(`[page] ${e}`); setSession(null); })
+      void (code === 0 ? roundOver() : Promise.resolve(setSession(null)).then(() => null)).catch(e => { log(`[page] ${e}`); setSession(null); return null; })
+        .then(r => track('game-end', endData({ mode, code, kind: r?.kind ?? null, stats: r?.stats ?? null, teams: played.match.teams, me, host, seconds, fps })))
         .finally(() => { busy = false; refresh(); afterGame(); if (!playBtn.disabled) playBtn.focus(); flush(); settle(); });
     });
   } catch (e) {
     log(`[page] ${e}`);
+    track('game-fail', { mode, stage: reached, error: e instanceof Error ? e.name : typeof e });   // not its sentence: it may name a terrain
     game = null; stage.hidden = true; start.hidden = false;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     void audio.close().catch(() => {});
@@ -706,10 +726,17 @@ $('full').addEventListener('click', () => {
 $('quit').addEventListener('click', () => { bar.hidden = true; say(t('Closing the game…'), 'busy'); void game?.quit(); });
 
 ready();
-void gameFolder().catch(e => { log(`[page] ${e}`); say(String(e instanceof Error ? e.message : e), 'bad'); });
+void gameFolder().catch(e => { log(`[page] ${e}`); track('load-fail', { error: e instanceof Error ? e.name : typeof e }); say(String(e instanceof Error ? e.message : e), 'bad'); });
 mountLandscape($<HTMLCanvasElement>('land'));
 mountStars($('stars'));
 log(`[page] loaded: ${navigator.userAgent}`);
+if (problem()) track('unsupported', { missing: !window.isSecureContext ? 'https' : !(window as any).crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ? 'shared memory' : 'file storage' });
+// the links out of the page, wherever they are shown
+document.addEventListener('click', e => {
+  const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href^="https://"]') : null;
+  if (a && a.host !== location.host) track('link', { to: a.host, view: viewNow() });
+});
+if (document.readyState === 'complete') flushTracks(); else window.addEventListener('load', flushTracks, { once: true });
 (window as any).__shell = { play, log, lines, menu, online, movies, go, view: viewNow, editor,
   lands: { store: lands, refresh: refreshLands, view: landList, themes: () => folder ? themesOf(folder.m).map(x => x.name) : [], waters: () => folder ? watersOf(folder.m) : [],
            made: (text?: string) => text === undefined ? generated.size : generated.has(text) },   // the memo of terrains made: how many, or whether this one

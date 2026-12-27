@@ -13,6 +13,7 @@ import { cleanName, NAME_MAX, ONLINE_MAX, packedBytes, packLand, type LandSource
 import { landProblem, type LandStore, type StoredLand } from './lands';
 import { mountEditCanvas, type Tool } from './editcanvas';
 import { t } from './i18n';
+import { track } from './track';
 
 /** Which colour of a picture loaded is ground: the dark one.  W2-Plus's own template for this (the game folder's
  *  template.BMP, 1920 x 696, a white field in a black frame with its size written on it) is drawn in black on
@@ -257,6 +258,7 @@ export function mountEditor(root: HTMLElement, h: EditorHost): Editor {
       say(t('The browser did not let the page change your terrains.'), true);
       return;
     }
+    track('terrain-save', { theme: src.theme, cavern: src.cavern ? 'yes' : 'no', play: play ? 'yes' : 'no' });
     if (o !== opened) { h.log(`[page] the editor: "${l.src.name}" saved as ${l.id}`); h.saved(l, false); return; }
     id = l.id;
     if (edits === at) { changed = false; nameIn.value = l.src.name; }
