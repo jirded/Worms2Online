@@ -36,7 +36,7 @@ export const cs: Table = {
   "opens the page's bar: full screen, frame rate, quit.": 'otevře lištu stránky: celá obrazovka, snímky za sekundu, konec hry.',
   'Rights holders:': 'Držitelé práv:',
   'Free to play, and it stays so. Donations only help to pay for the server.': 'Hraní je zdarma a zůstane tak. Příspěvky jen pomáhají platit server.',
-  'Help with the hosting on Ko-fi': 'Přispět na hosting přes Ko-fi',
+  'Buy me a coffee': 'Kup mi kafe',
   'Looking for somebody to play with, found a bug or have an idea?': 'Hledáš spoluhráče, našel jsi chybu nebo máš nápad?',
   'Join the Discord server': 'Přidej se na Discord',
   'Nobody to play with? Arrange a match on Discord:': 'Není s kým hrát? Domluv se na Discordu:',

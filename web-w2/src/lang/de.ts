@@ -33,7 +33,7 @@ export const de: Table = {
   "opens the page's bar: full screen, frame rate, quit.": 'die Leiste der Seite: Vollbild, Bildrate, Beenden.',
   'Rights holders:': 'Rechteinhaber:',
   'Free to play, and it stays so. Donations only help to pay for the server.': 'Das Spielen ist kostenlos und bleibt es. Spenden helfen nur, den Server zu bezahlen.',
-  'Help with the hosting on Ko-fi': 'Das Hosting auf Ko-fi unterstützen',
+  'Buy me a coffee': 'Spendier mir einen Kaffee',
   'Looking for somebody to play with, found a bug or have an idea?': 'Suchst du Mitspieler, hast du einen Fehler gefunden oder eine Idee?',
   'Join the Discord server': 'Komm auf den Discord-Server',
   'Nobody to play with? Arrange a match on Discord:': 'Niemand zum Spielen da? Verabrede dich auf Discord:',
