@@ -64,12 +64,13 @@ function flush() {
 void fetch('/server.json').then(r => r.ok ? r.json() : null).catch(() => null).then((s: { log?: boolean; contact?: string } | null) => {
   serverLog = !!s?.log;
   flush();
-  // where rights holders write to, when the server names an address
+  // where rights holders write to, when the server names an address.  An address is a link to write to it;
+  // anything else (one written out of a harvester's reach, like legal[at]worms.example) is shown as it is.
   const contact = typeof s?.contact === 'string' ? s.contact.trim() : '';
   if (contact) {
     const a = document.getElementById('rights-contact') as HTMLAnchorElement;
     a.textContent = contact;
-    a.href = /^[^@\s]+@[^@\s]+$/.test(contact) ? `mailto:${contact}` : '#';
+    if (/^[^@\s]+@[^@\s]+$/.test(contact)) a.href = `mailto:${contact}`; else a.removeAttribute('href');
     document.getElementById('rights')!.hidden = false;
   }
 });

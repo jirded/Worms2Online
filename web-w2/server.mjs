@@ -19,7 +19,8 @@
 //                 name, the module is sent compressed, a folder's dot files are not served.
 // --behind-proxy  the client's address is the proxy's X-Forwarded-For (only then: anyone can send that header)
 // --site <name>   answer only for this host name (another gets 421)
-// --contact <a>   where rights holders write to: the page shows it
+// --contact <a>   where rights holders write to: the page shows it as written (an address as a link to write to;
+//                 legal[at]worms.example stays plain text)
 import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
