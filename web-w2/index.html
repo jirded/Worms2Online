@@ -30,7 +30,8 @@
     <div class="col layout">
       <div class="menu">
         <!-- The page's views (main.ts sets body[data-view]; style.css shows what belongs to each): home, the first
-             choice; local, a match at this computer; rooms, new, room: online play (src/online.ts). -->
+             choice; local, a match at this computer; rooms, new, room: online play (src/online.ts); movies; lands,
+             one's own terrains (src/landlist.ts); editor, the terrain editor opened from them (src/editor.ts). -->
         <nav id="home" aria-label="What to play" data-ta>
           <button id="go-local" type="button" class="choice">
             <strong data-t>Local game</strong>
@@ -45,6 +46,11 @@
             <strong data-t>Movies</strong>
             <span data-t>The films that came with the game: the intro and the worms' short misadventures.</span>
           </button>
+          <!-- shown when the game folder has a theme to make a terrain in (src/landlist.ts) -->
+          <button id="go-lands" type="button" class="choice wide" hidden>
+            <strong data-t>My terrains</strong>
+            <span data-t>Draw a terrain of your own and play on it, at this computer or online.</span>
+          </button>
         </nav>
         <p id="backrow"><button id="back" type="button" class="link" data-t>← Back</button></p>
         <section id="result" aria-live="polite" hidden>
@@ -57,6 +63,8 @@
           </table>
         </section>
         <section id="movies" class="panel" aria-label="Movies" data-ta></section>
+        <section id="lands" class="panel" aria-label="My terrains" data-ta></section>
+        <section id="editor" class="panel" aria-label="Terrain editor" data-ta></section>
         <section id="online" class="panel" aria-label="Online play" data-ta></section>
         <section id="match" aria-label="Match" data-ta></section>
       </div>

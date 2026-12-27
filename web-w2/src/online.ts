@@ -16,18 +16,26 @@
 // the player's name, with the voices the joiner chose.  At Play the host's page makes the round's game.dat and
 // sends it; every page then starts its game, whose DirectPlay joins a room of the relay named in the start
 // (runtime/w2/dplay.c).
+//
+// The host's own terrain (lands.ts) travels as its small text: in the state (with the version of the generator that
+// makes it; the level is then my:<its name>, which the list of rooms shows) and in the start (with the sum of the
+// file it makes).  The lobby only passes it on.  Every page makes the terrain itself; whatever comes from the room is
+// another player's data and is checked first (main.ts).  A guest holds the room's terrain in memory only (the
+// menu's room:), as a new host does when the author leaves: it goes on in the state until that host chooses another.
 import { MAX_TEAMS, cleanName, nameOr, type Match, type Team } from './gamedat';
 import { defaultWorms, type Menu, type MenuState } from './menu';
 import { randomWorms } from './names';
 import type { Session } from './session';
 import { tx } from './i18n';
 import { track } from './track';
+import { LAND_PREFIX, ROOM_LAND } from './lands';
+import { ONLINE_MAX, TEXT_MAX, packedBytes } from './landsrc';
 
 /** a round, as the host sends it to every page of the room (its own too) */
 export interface Start {
   /** the round's game.dat as the host has it (player 0), base64 */
   game: string;
-  /** the terrain: a file of the game folder, '' for the folder's own Data/land.dat */
+  /** the terrain: a file of the game folder, '' for the folder's own Data/land.dat, or my:<name> for the host's own */
   level: string;
   /** the room's members who play, in the order of the game's players (the host first) */
   players: number[];
@@ -35,12 +43,16 @@ export interface Start {
   fastCpu: boolean;
   /** the match so far: the teams' names, the rounds won, which round this is */
   session: Session;
+  /** the host's own terrain: its text (landsrc.ts packLand), exactly the one of the last state sent */
+  land?: string;
+  /** the sum of the terrain file the host made of it (landsrc.ts fileSum): every page's must be the same */
+  sum?: string;
 }
 type Brought = { name: string; worms: string[]; speech: string };
 interface Member { id: number; name: string; team: Brought | null; ready?: boolean }
 interface RoomInfo { id: string; name: string; host: string; players: number; max: number; locked: boolean; playing: boolean; level: string }
-/** what of the host's menu is everybody's */
-interface Shared { match: Match; level: string; rules: string; weapons: string }
+/** what of the host's menu is everybody's; with the host's own terrain also its text and the generator's version */
+export interface Shared { match: Match; level: string; rules: string; weapons: string; land?: string; gen?: number }
 /** what the panel shows: nothing (the local game, or the page's first choice), the list, the new room, a room */
 export type OnlineView = 'off' | 'rooms' | 'new' | 'room';
 
@@ -72,6 +84,9 @@ export interface Online {
   start(s: Start): void;
   /** the host's match is over: the room is open to newcomers again */
   idle(): void;
+  /** the room's terrain this page holds was made, refused or let go: the menu names it, the status line follows,
+   *  and a host's state carries it (or no more) */
+  landChanged(): void;
 }
 export interface OnlineHooks {
   menu: Menu;
@@ -86,6 +101,56 @@ export interface OnlineHooks {
   terrainName(level: string): string;
   /** show that terrain's picture large */
   preview(level: string): void;
+  /** the version of the terrain generator this page has (landgen.ts GEN; ?gen=N in the address for a test) */
+  gen: number;
+  /** a terrain of one's own (my:<id>) or the room's this page holds (room:): its name and its text as it is sent;
+   *  null for any other level, and for the room's while it is not unpacked (or was refused) */
+  landOf(level: string): { name: string; text: string } | null;
+  /** the room's terrain as its host sent it is to be held (null: let go); returns the menu's level for it:
+   *  ROOM_LAND, or with null '' when the menu stood on it */
+  takeLand(l: { name: string; text: string } | null): string;
+  /** why this page cannot play the room's terrain it holds (the sentence), null when it can, undefined while it is
+   *  being made */
+  roomLandProblem(): string | null | undefined;
+}
+
+/** What of the host's menu is everybody's.  A terrain of one's own (or the room's, held since its author left) goes
+ *  with its text, the version of the generator that makes it and a level that names it for the list of rooms; one
+ *  too heavy for a room's messages never goes (the menu does not offer it there, and hostStart refuses it). */
+export function sharedOf(s: Pick<MenuState, 'match' | 'level' | 'rules' | 'weapons'>, land: { name: string; text: string } | null, gen: number): Shared {
+  const shared: Shared = { match: s.match, level: s.level, rules: s.rules, weapons: s.weapons };
+  if (!land) return shared;
+  const bytes = packedBytes(land.text);
+  shared.level = LAND_PREFIX + land.name;
+  if (bytes > 0 && bytes <= ONLINE_MAX) { shared.land = land.text; shared.gen = gen; }
+  return shared;
+}
+/** The terrain a host's state carries, as a guest is to hold it (null: it carries none).  The state is another
+ *  player's data: what is not a text, or is longer than any terrain's text, is held as '' (refused unread where it
+ *  is unpacked).  The name is the level's; the menu shows the one inside the terrain once it is unpacked. */
+export function landIn(s: { level?: unknown; land?: unknown }): { name: string; text: string } | null {
+  if (!s.land) return null;
+  const name = typeof s.level === 'string' && s.level.startsWith(LAND_PREFIX) ? s.level.slice(LAND_PREFIX.length) : '';
+  return { name, text: typeof s.land === 'string' && s.land.length <= TEXT_MAX ? s.land : '' };
+}
+/** the level a guest's menu shows for the host's state: the room's terrain held, or the state's own level (and the
+ *  terrain held before is let go) */
+export function guestLevel(s: Shared, takeLand: OnlineHooks['takeLand']): string {
+  const l = landIn(s);
+  return l ? takeLand(l) : (takeLand(null), s.level);
+}
+/** Why a guest cannot say Ready to the room's match as far as its terrain goes, or null.  `gen` is this page's
+ *  version of the generator; `made` what this page made of the terrain held (roomLandProblem). */
+export function terrainProblem(s: { land?: unknown; gen?: unknown } | null, gen: number, made: string | null | undefined): string | null {
+  if (!s || !s.land) return null;                        // a terrain of the game folder: nothing to make here
+  if (s.gen !== gen) return tx('This room\'s terrain needs another version of the page: load the page again.');
+  return made === undefined ? tx('The room\'s terrain is being made…') : made;
+}
+/** what of the room's match the others said ready to: when it is another, they say so again (one's own terrain by
+ *  its text: another one, even of the same name, is another match) */
+export function matchKeyOf(s: Shared): string {
+  const m = s.match;
+  return JSON.stringify([m.wormsPerTeam, m.energy, m.turnTime, m.roundTime, m.roundsToWin, s.level, s.rules, s.weapons, s.land ?? '']);
 }
 
 const NAME_KEY = 'w2.player';
@@ -268,21 +333,26 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     listBox.replaceChildren(el('table', { className: 'rooms' }, el('thead', {}, head), el('tbody', {}, ...rooms.map(r => {
       const joinBtn = el('button', { type: 'button', className: 'small', textContent: r.playing ? tx('Playing') : r.players >= r.max ? tx('Full##room') : tx('Join'), disabled: r.playing || r.players >= r.max });
       joinBtn.addEventListener('click', () => join(r));
-      const look = button(tx('Look'));
+      // the host's own terrain is only in the room: nothing to look at from here
+      const theirs = r.level.startsWith(LAND_PREFIX) || r.level === ROOM_LAND, look = button(tx('Look'));
       look.title = tx('Show this terrain');
       look.addEventListener('click', () => h.preview(r.level));
       return el('tr', {}, el('td', { className: 'roomname', textContent: r.name }), el('td', { textContent: r.host }),
                 el('td', { className: 'roomcount', textContent: tx('{0} of {1}', r.players, r.max) }),
                 el('td', { className: r.locked ? 'roomtag private' : 'roomtag', textContent: r.locked ? tx('private') : tx('public') }),
-                el('td', { className: 'roomland' }, el('span', { textContent: h.terrainName(r.level) }), look), el('td', {}, joinBtn));
+                el('td', { className: 'roomland' }, el('span', { textContent: h.terrainName(r.level) }), ...(theirs ? [] : [look])), el('td', {}, joinBtn));
     }))));
   }
 
   // ---- the menu while the panel is shown: the match of one's own room before there is one, the room's match in a room
-  const shared = (): Shared => { const s = menu.state(); return { match: s.match, level: s.level, rules: s.rules, weapons: s.weapons }; };
-  /** how the menu is to show itself */
+  const shared = (): Shared => { const s = menu.state(); return sharedOf(s, h.landOf(s.level), h.gen); };
+  /** the host's state as this page (a guest) took it last: what its terrain needs (problem, setReady) */
+  let taken: Shared | null = null;
+  const landWhy = () => terrainProblem(taken, h.gen, h.roomLandProblem());
+  /** how the menu is to show itself (in a room with the room's terrain, when this page holds it: viewLand) */
+  let viewLand: string | undefined;
   const view = () => menu.setRoom(
-    room ? { players: members.map(m => ({ id: m.id, name: m.name })), me: you, host: isHost(), title: tx('the room\'s match') }
+    room ? { players: members.map(m => ({ id: m.id, name: m.name })), me: you, host: isHost(), title: tx('the room\'s match'), land: viewLand = h.landOf(ROOM_LAND)?.name }
     : shown !== 'off' ? { players: [{ id: DRAFT, name: player() || tx('You') }], me: DRAFT, host: true, title: tx('the match of the room'), draft: true }
     : null);
   /** The menu outside a room: what is kept for online play (the first time: the numbers, terrain and scheme of
@@ -319,27 +389,28 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     menu.set(st);                                                         // draws it; menuChanged() then tells the others
   }
   let stateTimer = 0, sentMatch = '';
-  /** what of the room's match the others said ready to: when it is another, they say so again */
-  const matchKey = () => { const s = menu.state(), m = s.match; return JSON.stringify([m.wormsPerTeam, m.energy, m.turnTime, m.roundTime, m.roundsToWin, s.level, s.rules, s.weapons]); };
   function menuChanged() {
     if (shown === 'off' || (room && !isHost())) return;
     const s = menu.state(), m = s.match;
-    if (!room || made)                                    // the match of one's own room, there or not yet: kept
-      keepOnline({ wormsPerTeam: m.wormsPerTeam, energy: m.energy, turnTime: m.turnTime, roundTime: m.roundTime, roundsToWin: m.roundsToWin, level: s.level, rules: s.rules, weapons: s.weapons });
+    if (!room || made)                                    // the match of one's own room, there or not yet: kept (the room's terrain never)
+      keepOnline({ wormsPerTeam: m.wormsPerTeam, energy: m.energy, turnTime: m.turnTime, roundTime: m.roundTime, roundsToWin: m.roundsToWin, level: s.level === ROOM_LAND ? '' : s.level, rules: s.rules, weapons: s.weapons });
     const mine = m.teams.find(t => t.player === (room ? you : DRAFT));
     if (mine && (!room || made)) keepOnline({ team: { name: mine.name, worms: mine.worms, speech: mine.speech ?? '' }, speech: mine.speech ?? '' });
     if (!room || stateTimer) return;
     stateTimer = window.setTimeout(() => {
       stateTimer = 0;
       if (!isHost()) return;
-      const key = matchKey();
-      send({ t: 'state', state: shared(), reset: key !== sentMatch });
+      const state = shared(), key = matchKeyOf(state);
+      send({ t: 'state', state, reset: key !== sentMatch });
       sentMatch = key;
     }, 150);
   }
   function takeState(s: Shared | null) {
     if (!s || !Array.isArray(s.match?.teams)) return;
-    menu.set({ ...menu.state(), match: s.match, level: s.level, rules: s.rules, weapons: s.weapons });
+    taken = s;
+    const level = guestLevel(s, h.takeLand);
+    if (h.landOf(ROOM_LAND)?.name !== viewLand) view();  // the terrain held was let go, or another is being made
+    menu.set({ ...menu.state(), match: s.match, level, rules: s.rules, weapons: s.weapons });
     // a worm one has not named: what the host's match calls it
     const mine = s.match.teams.find(t => t.player === you);
     wormInputs.forEach((inp, i) => { inp.placeholder = mine?.worms[i] || nameOr(tx('Worm {0}', i + 1), `Worm ${i + 1}`); });
@@ -348,6 +419,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   function left(why: string) {
     if (!room) return;
     room = null; members = []; chat.length = 0; playing = false; asking = null; made = false;
+    taken = null; h.takeLand(null);                       // nothing of the room's terrain stays
     shown = 'rooms';
     note = why; noteBad = !!why;
     draft();
@@ -383,7 +455,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
       room = { ...m.room, password: pendingPassword }; you = m.you; host = m.host; members = m.members ?? []; playing = !!m.playing;
       asking = null; note = ''; inviteTried = true; chat.length = 0;
       made = made && isHost();
-      sentMatch = '';
+      sentMatch = ''; taken = null;
       log(`[online] in the room "${room!.name}" (${room!.id}) as ${members.find(x => x.id === you)?.name}${isHost() ? ', its host' : ''}`);
       track('lobby-join', { host: isHost() ? 'yes' : 'no' });
       for (const t of menu.state().match.teams) if (t.player === DRAFT) t.player = you;     // one's own team has its number now
@@ -441,12 +513,12 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     view: () => room ? 'room' : shown, show,
     inRoom: () => !!room, isHost, me: () => you, invitation,
     ready: () => !!members.find(m => m.id === you)?.ready,
-    setReady(on) { if (room && !isHost()) send({ t: 'ready', ready: on }); },
+    setReady(on) { if (room && !isHost() && !(on && landWhy())) send({ t: 'ready', ready: on }); },   // not to a terrain it cannot play
     players: () => [...members].sort((a, b) => (a.id === host ? -1 : b.id === host ? 1 : a.id - b.id)).map(m => ({ id: m.id, name: m.name })),
     gameRoom: () => `w2-${room?.id ?? ''}-${[...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, '0')).join('')}`,
     problem() {
       if (!room) return shown === 'off' ? null : link === 'none' ? tx('This server has no online play.') : tx('Make a room, or join one.');
-      if (!isHost()) return members.find(m => m.id === you)?.ready ? tx('You are ready. The host starts the match.') : tx('Press Ready when you are: the host can start only when everybody is.');
+      if (!isHost()) return landWhy() ?? (members.find(m => m.id === you)?.ready ? tx('You are ready. The host starts the match.') : tx('Press Ready when you are: the host can start only when everybody is.'));
       if (members.length < 2) return tx('Nobody else is in the room yet: copy the invitation and send it, or wait for somebody from the list.');
       const teams = menu.state().match.teams;
       const without = members.find(m => !teams.some(t => t.control === 'human' && t.player === m.id));
@@ -459,6 +531,7 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
     refresh: render,
     start(s) { send({ t: 'start', start: s }); },
     idle() { if (isHost() && playing) { playing = false; send({ t: 'idle' }); } },
+    landChanged() { if (room) { view(); menuChanged(); } h.onChange(); },
   };
 }
 

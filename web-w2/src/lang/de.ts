@@ -48,6 +48,8 @@ export const de: Table = {
   'This movie cannot be played.': 'Dieser Film lässt sich nicht abspielen.',
   'Previous': 'Vorheriger',
   'Next': 'Nächster',
+  'Draw a terrain of your own and play on it, at this computer or online.': 'Zeichne dein eigenes Gelände und spiele darauf, an diesem Computer oder online.',
+  'Terrain editor': 'Gelände-Editor',
 
   // ---- movies.ts (the Grenade and the Baseball Bat are among the weapons below)
   'movies': 'Filme',
@@ -242,6 +244,8 @@ export const de: Table = {
     'Im Raum ist noch niemand sonst: Kopiere die Einladung und verschick sie, oder warte auf jemanden aus der Liste.',
   '{0} has no team: give them one of the teams.': '{0} hat kein Team: Gib ihm eines der Teams.',
   'Waiting for {0} to be ready.': 'Warte, bis bereit ist: {0}.',
+  "This room's terrain needs another version of the page: load the page again.": 'Das Gelände dieses Raums braucht eine andere Version der Seite: Lade die Seite neu.',
+  "The room's terrain is being made…": 'Das Gelände des Raums wird erstellt…',
 
   // ---- the lobby's refusals (lobby.mjs sends the English sentence and its values)
   'You are in a room already.': 'Du bist schon in einem Raum.',
@@ -382,4 +386,73 @@ export const de: Table = {
   "A player's address is too long.": 'Die Adresse eines Spielers ist zu lang.',
   'The team {0} belongs to no player.': 'Das Team {0} gehört keinem Spieler.',
   'The player {0} has no team.': 'Der Spieler {0} hat kein Team.',
+
+  // ---- landsrc.ts
+  'My terrain': 'Mein Gelände',
+  'This is not a terrain file of this page.': 'Das ist keine Geländedatei für diese Seite.',
+  'This terrain was made by a newer version of the page.': 'Dieses Gelände wurde mit einer neueren Version der Seite erstellt.',
+  'This terrain file is damaged.': 'Die Geländedatei ist beschädigt.',
+
+  // ---- lands.ts
+  'Your game folder has no theme "{0}".': 'In deinem Spielordner gibt es das Thema „{0}“ nicht.',
+  'Your game folder has no water "{0}".': 'In deinem Spielordner gibt es das Wasser „{0}“ nicht.',
+  'This terrain has only {0} places for worms; {1} are needed.': 'Dieses Gelände hat nur {0} Plätze für Würmer; es werden {1} gebraucht.',
+
+  // ---- menu.ts, main.ts: one's own terrains in the match
+  'My terrains': 'Meine Gelände',
+  'This terrain is not among your terrains any more.': 'Dieses Gelände ist nicht mehr unter deinen Geländen.',
+  'The theme "{0}" cannot be read.': 'Das Thema „{0}“ lässt sich nicht lesen.',
+  "The room's terrain": 'Gelände des Raums',
+  'Own terrain: {0}': 'Eigenes Gelände: {0}',
+  'This terrain is too detailed to send to a room: play it in a local game.': 'Dieses Gelände ist zu detailreich, um es an einen Raum zu senden: Spiel es in einem lokalen Spiel.',
+  'This terrain came out differently here: load the page again.': 'Dieses Gelände ist hier anders herausgekommen: Lade die Seite neu.',
+
+  // ---- landlist.ts ("This is not a terrain file of this page." is landsrc.ts's)
+  'my terrains': 'meine Gelände',
+  'New terrain': 'Neues Gelände',
+  'Load from a file': 'Aus Datei laden',
+  'Your terrains are kept in this browser only: save one to a file to keep a copy.': 'Deine Gelände sind nur in diesem Browser gespeichert: Speichere eines in eine Datei, um eine Kopie zu behalten.',
+  'Keep': 'Behalten',
+  'Delete': 'Löschen',
+  'A deleted terrain cannot be brought back, unless it was saved to a file.': 'Ein gelöschtes Gelände lässt sich nicht zurückholen, außer du hast es in einer Datei gespeichert.',
+  'Terrains cannot be kept in this browser (a private window, or no storage for pages).': 'In diesem Browser lassen sich keine Gelände speichern (ein privates Fenster oder kein Speicher für Seiten).',
+  'You have no terrains yet. Draw one with "New terrain", or load one from a file.': 'Du hast noch kein Gelände. Zeichne eines mit „Neues Gelände“ oder lade eines aus einer Datei.',
+  'No picture': 'Kein Bild',
+  'Local play only: too detailed to send to a room.': 'Nur für lokale Spiele: zu detailreich, um es an einen Raum zu senden.',
+  'Edit': 'Bearbeiten',
+  'Copy': 'Duplizieren',
+  'Save to a file': 'In Datei speichern',
+  '{0} places for worms': (n: number) => `${n} ${n === 1 ? 'Platz' : 'Plätze'} für Würmer`,
+  'The browser did not let the page change your terrains.': 'Der Browser hat der Seite nicht erlaubt, deine Gelände zu ändern.',
+  'Delete "{0}"?': '„{0}“ löschen?',
+
+  // ---- editor.ts ("Name" is online.ts's; "My terrain" landsrc.ts's; the line under the picture and the sentences
+  // of a theme that cannot be read and of a refused save are those of the list and the match menu)
+  'Save': 'Speichern',
+  'Save and play': 'Speichern und spielen',
+  'terrain editor': 'Gelände-Editor',
+  'Cavern': 'Höhle',
+  'Theme': 'Thema',
+  'Water': 'Wasser',
+  'Brush': 'Pinsel',
+  'Eraser': 'Radierer',
+  'Fill': 'Füllen',
+  'Brush size {0}': 'Pinselgröße {0}',
+  'Undo': 'Rückgängig',
+  'Redo': 'Wiederholen',
+  'Clear all': 'Alles löschen',
+  'Invert': 'Umkehren',
+  'Load a picture': 'Bild laden',
+  'Tools': 'Werkzeuge',
+  'Brush size': 'Pinselgröße',
+  'Left mouse button: the chosen tool. Right button: erase (with Fill, empty the ground under the pointer).':
+    'Linke Maustaste: das gewählte Werkzeug. Rechte Maustaste: radieren (mit Füllen den Boden unter dem Zeiger leeren).',
+  'Stay': 'Bleiben',
+  'Discard': 'Verwerfen',
+  'Changes that are not saved are lost when you leave the editor.': 'Nicht gespeicherte Änderungen gehen verloren, wenn du den Editor verlässt.',
+  'Saved.': 'Gespeichert.',
+  'Save the changes to "{0}"?': 'Änderungen an „{0}“ speichern?',
+  'The browser cannot read this file as a picture.': 'Der Browser kann diese Datei nicht als Bild lesen.',
+  'Your game folder has no theme "{0}": the terrain is shown in "{1}".': 'In deinem Spielordner gibt es das Thema „{0}“ nicht: Das Gelände wird in „{1}“ gezeigt.',
+  'Your game folder has no water "{0}": the terrain gets "{1}".': 'In deinem Spielordner gibt es das Wasser „{0}“ nicht: Das Gelände bekommt „{1}“.',
 };

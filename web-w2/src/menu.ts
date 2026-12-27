@@ -4,12 +4,17 @@ import { MAX_TEAMS, MAX_WORMS_IN_ALL, NAME_MAX, WORMS, checkMatch, cleanSpeech, 
 import { defaultDisplay, displayFrom, sizesOf, type DisplayState, type ScreenChoice } from './display';
 import { randomWorms } from './names';
 import { everyLanguage, tn, tx } from './i18n';
+import { LAND_PREFIX, ROOM_LAND } from './lands';
 
 /** a ready-made terrain of the game folder */
 export interface Level { path: string; name: string; group: string }
+/** one of the player's own terrains kept in this browser (lands.ts landsForMenu): its key my:<id>, its name, and
+ *  whether it is light enough to be sent to an online room */
+export interface OwnLand { key: string; name: string; online: boolean }
 export interface MenuState {
   match: Match;
-  /** a Level's path, or '' for the terrain of the game folder's own data/land.dat */
+  /** a Level's path, an OwnLand's key, '' for the terrain of the game folder's own data/land.dat, or in a room
+   *  ROOM_LAND for the room's terrain this page holds (RoomView.land) */
   level: string;
   /** how loud the music is, 0 (none) to 100 */
   music: number;
@@ -96,6 +101,9 @@ export interface Menu {
   /** the reason Play cannot start this match, or null */
   problem(): string | null;
   setLevels(levels: Level[]): void;
+  /** the player's own terrains that can be played (in a room and its draft only those that can be sent there): a
+   *  group of the Terrain choice after the ready-made ones */
+  setLands(list: OwnLand[]): void;
   /** the schemes the game folder has, whether it has a game.dat of its own to fall back on, and how to learn a rules
    *  file's times (the menu's Turn follows the rules chosen) */
   setSchemes(rules: SchemeChoice[], weapons: SchemeChoice[], hasLast: boolean, times: (path: string) => Promise<{ roundTime: number; turnTime: number; energy: number }>): void;
@@ -121,10 +129,15 @@ export interface RoomView {
   players: { id: number; name: string }[]; me: number; host: boolean; title?: string;
   /** no room yet: the one team is one's own, and there is nobody to give a team to or to add one for */
   draft?: boolean;
+  /** the name of the room's terrain this page holds (its host's own: a guest's, or a new host's since the author
+   *  left): one choice of "My terrains", ROOM_LAND, beside the host's own terrains, a guest's only one */
+  land?: string;
 }
 
 export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): Menu {
   let st = loadState(), levels: Level[] = [];
+  /** null until the store of one's own terrains has been read (the kept menu may name one of them before that) */
+  let lands: OwnLand[] | null = null;
   let rulesList: SchemeChoice[] = [], weaponsList: SchemeChoice[] = [], hasLast = true, known = false;
   let timesOf: ((path: string) => Promise<{ roundTime: number; turnTime: number; energy: number }>) | null = null;
   const schemeBoxes = { rules: el('div', { className: 'sinfo' }), weapons: el('div', { className: 'sinfo' }),
@@ -210,7 +223,20 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
       for (const l of levels.filter(x => x.group === g)) og.append(el('option', { value: l.path, textContent: l.name, selected: l.path === st.level }));
       levelOpts.append(og);
     }
-    if (st.level && levels.length && !levels.some(l => l.path === st.level)) st.level = '';   // a level that is gone
+    // one's own terrains after them: a room (and its draft) gets only those that can be sent to it, whoever joined
+    // a room none (the match is the host's).  The room's terrain this page holds is one choice more there, in a
+    // room only; until it is unpacked (or when it was refused) it has no name of its own.
+    const inRoom = !!room && !room.draft, mine = (lands ?? []).filter(l => !room || (room.host && l.online)), own = st.level.startsWith(LAND_PREFIX);
+    const held = inRoom && (room!.land !== undefined || st.level === ROOM_LAND) ? room!.land ?? tx('The room\'s terrain') : null;
+    if (mine.length || held !== null) {
+      const og = el('optgroup', { label: tx('My terrains') });
+      for (const l of mine) og.append(el('option', { value: l.key, textContent: l.name, selected: l.key === st.level }));
+      if (held !== null) og.append(el('option', { value: ROOM_LAND, textContent: held, selected: st.level === ROOM_LAND }));
+      levelOpts.append(og);
+    }
+    if (st.level === ROOM_LAND && !inRoom) st.level = '';                                   // gone with the room
+    if (st.level && !own && st.level !== ROOM_LAND && levels.length && !levels.some(l => l.path === st.level)) st.level = '';   // a level that is gone
+    if (own && lands && !mine.some(l => l.key === st.level)) st.level = '';                 // one's own that is gone
     levelOpts.addEventListener('change', () => { st.level = levelOpts.value; keep(); });
     add.hidden = !!room;                                 // a room's teams are its players: one each
     const matchPanel = el('section', { className: 'panel' },
@@ -307,6 +333,12 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
       if (newRules) takeTimes();
     },
     setLevels(l) { levels = l; render(); },
+    setLands(l) {
+      lands = l;
+      const was = st.level;
+      render();
+      if (st.level !== was) keep();
+    },
     setVoices(b, hear) {
       voices = b; hearVoice = hear;
       for (const t of st.match.teams) if (t.speech && !b.includes(t.speech)) t.speech = '';   // a bank that is gone

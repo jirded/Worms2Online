@@ -107,14 +107,14 @@ h2 + .fields { margin-top: 0; }
 
 /* ---- the page's views (body[data-view], set by main.ts).  home: the first choice alone; local: the match at
    this computer; rooms: the list of rooms alone; new: a room's settings and its match; room: in a room;
-   movies: the game's movies alone. */
+   movies: the game's movies alone; lands: one's own terrains alone; editor: the terrain editor alone. */
 #home { display: none; grid-template-columns: 1fr 1fr; gap: 20px; }
 body[data-view="home"] #home { display: grid; }
 body[data-view="home"] :is(#backrow, #result, #online, #match, .side) { display: none; }
-body[data-view="home"] .layout, body[data-view="rooms"] .layout, body[data-view="movies"] .layout { grid-template-columns: minmax(0, 1fr); }
-#movies { display: none; }
-body[data-view="movies"] #movies { display: block; }
-body[data-view="movies"] :is(#result, #online, #match, .side) { display: none; }
+body:is([data-view="home"], [data-view="rooms"], [data-view="movies"], [data-view="lands"], [data-view="editor"]) .layout { grid-template-columns: minmax(0, 1fr); }
+#movies, #lands, #editor { display: none; }
+body[data-view="movies"] #movies, body[data-view="lands"] #lands, body[data-view="editor"] #editor { display: block; }
+body:is([data-view="movies"], [data-view="lands"], [data-view="editor"]) :is(#result, #online, #match, .side) { display: none; }
 body[data-view="rooms"] :is(#result, #match, .side) { display: none; }
 body[data-view="new"] :is(#result, .fire) { display: none; }
 body[data-view="room"] #backrow { display: none; }           /* out of a room: "Leave the room" */
@@ -211,6 +211,64 @@ table.rooms :is(th, td):last-child { padding-right: 0; text-align: right; }
 #movie-count { margin-right: auto; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
 dialog .note.bad { color: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .mtile canvas { transition: none; } }
+
+/* ---- one's own terrains (src/landlist.ts): a card each, the generated terrain over the night sky, what it is and
+   what can be done with it; deleting asks in a dialog */
+.lbuttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.lnote { margin: 0 0 16px; }
+#lands .note.bad { margin: 0 0 16px; color: var(--bad); }
+#lands [hidden] { display: none; }
+.lempty { margin: 0; color: var(--dim); }
+.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ltile { display: flex; flex-direction: column; overflow: hidden; background: var(--inset); border: 1px solid var(--edge); border-radius: 8px; }
+.lpic { position: relative; border-bottom: 1px solid var(--edge); }
+.lpic canvas { display: block; width: 100%; height: auto; aspect-ratio: 240 / 87; background: linear-gradient(var(--night), var(--dusk) 60%, var(--horizon)); }
+.lnopic { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 13px; }
+.linfo { display: flex; flex: 1; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.lname { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 1.4; font-weight: 700; }
+.lline, .lonly { margin: 0; min-height: 1.5em; color: var(--dim); font-size: 14px; }
+.lline.bad { color: var(--bad); }
+.lonly { min-height: 0; color: var(--gold); }
+.linfo .lbuttons { margin-top: auto; padding-top: 10px; }
+.linfo .small { padding: 6px 10px; }
+.linfo .small:last-child { margin-left: auto; }               /* Delete, apart from the rest */
+#landdlg { width: min(460px, 94vw); }
+#landdlg .note { margin: 0; }
+#landdlg .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.actions button.danger { color: var(--bad); border-color: rgb(255 154 138 / 0.5); }
+.actions button.danger:hover { border-color: var(--bad); }
+
+/* ---- the terrain editor (src/editor.ts, src/editcanvas.ts): what the terrain is, the tools, and the terrain as the
+   game will have it over the night sky (the places for worms marked on it); under it what it needs to be played */
+#editor [hidden] { display: none; }
+.efields { margin: 0 0 16px; }
+.efields .field:first-child { flex: 1 1 220px; }
+#editor .field :is(input[type="text"], select) { width: 100%; min-width: 0; padding: 7px 10px; font-size: 16px; color: var(--text);
+  background: var(--inset); border: 1px solid var(--edge); border-radius: 6px; }
+#editor .field :is(input[type="text"], select):hover { border-color: var(--edge-strong); }
+.echeck { display: flex; gap: 8px; align-items: center; align-self: end; min-height: 40px; font-size: 14px; color: var(--text); cursor: pointer; }
+.echeck input { width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
+.etools { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 12px; }
+.egroup { display: flex; flex-wrap: wrap; gap: 6px; }
+#editor .small[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: rgb(242 193 78 / 0.12); }
+.esize { display: grid; place-items: center; width: 38px; min-height: 36px; padding: 0; }
+.edot { width: var(--d); height: var(--d); border-radius: 50%; background: currentColor; }
+.ebox { position: relative; aspect-ratio: 1920 / 696; overflow: hidden; background: linear-gradient(var(--night), var(--dusk) 60%, var(--horizon));
+  border: 1px solid var(--edge); border-radius: 6px; }
+.ebox canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.eland { cursor: crosshair; touch-action: none; }
+.eover { pointer-events: none; }
+#editor .note { max-width: none; }
+.eline { margin-top: 10px; color: var(--text); font-weight: 600; }
+#editor .eline.bad, #editor .emsg.bad { color: var(--bad); }
+.eonly { margin-top: 2px; color: var(--gold); }
+.emsg { margin-top: 2px; min-height: 1.5em; }
+.ehint { margin-top: 6px; }
+#editdlg { width: min(460px, 94vw); }
+#editdlg .note { margin: 0; }
+#editdlg .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.actions button.strong { color: var(--gold-ink); background: var(--gold); border-color: var(--gold); font-weight: 600; }
+.actions button.strong:hover { background: #f7cf6c; border-color: #f7cf6c; }
 
 /* beside the menu, and staying in view: what starts the game (the teams as the game lists them, then Play), and
    the terrain's picture */

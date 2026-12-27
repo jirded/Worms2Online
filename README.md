@@ -32,6 +32,16 @@ menu of its own and writes the files the game reads.
   the rest and starts the match when everyone has pressed **Ready**.
 - The match itself is the game's own network play, carried between the browsers by the server's relay.
 
+**Terrain editor**
+
+- A terrain's shape is drawn (brush, eraser, fill, or a black and white picture) with a live picture of the terrain
+  in a theme of the game folder. It is made as the original game's generator makes one from a drawing: the ground
+  is the original's pixel for pixel (checked against `Landgen.exe` on all the game's themes); the original's
+  girders and objects are not made.
+- **My terrains** are kept in this browser, with a file to keep a copy and to load it again.
+- One's own terrain plays in a local match and in a room: the founder's terrain is sent to the room's players for
+  the match. The server only passes it on: it holds it in memory while the room exists and never writes it to disk.
+
 **Languages**
 
 - The page is in English, Czech and German: it follows the browser, and the choice is at the top of the page
@@ -46,12 +56,13 @@ menu of its own and writes the files the game reads.
 - The game's intro and short films (the `.mp4` files of GOG's install), to watch one by one or all in a row.
   The original front end played them; the page does, when the game folder has them.
 
-**Not there yet:** new random terrain; accounts and moderation.
+**Not there yet:** new random terrain; objects and girders on one's own terrain; accounts and moderation.
 
 **How far it is checked:** mostly in a headless Chrome, and mostly for the first minute of a match. A match
 against the computer plays from the menu to the winner. Online play is checked between two browsers on one
 machine for the start of a match: not yet with three or more players, between distant machines, or to a match's
-end.
+end. The terrain editor is checked in a headless Chrome, and play on one's own terrain in a room of two pages on
+one machine, and with a third page joining after the terrain's author had left.
 
 ## What you need
 
@@ -86,13 +97,15 @@ makes it write every 60th frame as a PNG. `node --test web-w2/test/*.test.mjs` r
 node web-w2/server.mjs --data "/path/to/Worms 2" --port 8095
 ```
 
-Open **http://localhost:8095/** in Chrome and choose **Local game**, **Online game** or **Movies**. The game
-folder is only read; what the game writes, and your settings, stay in this browser.
+Open **http://localhost:8095/** in Chrome and choose **Local game**, **Online game**, **My terrains** or
+**Movies**. The game folder is only read; what the game writes, and your settings, stay in this browser.
 
 - **Local game:** set up the match and press **Play**.
 - **Online game:** give yourself a name, then join a room from the list or make your own. In a room, set your worm
   names and voices and press **Ready**; the founder presses **Play** when everyone is ready. Local and online
   settings are kept apart.
+- **My terrains:** draw a terrain with **New terrain** and save it; it is then among the terrains of a local match
+  and of a room you make. **Save to a file** keeps a copy, **Load from a file** brings it back.
 - **In the game:** click the picture to give the game the mouse. **Esc** is the game's own menu (and frees the
   mouse); **Home** opens the page's bar (full screen, frame rate, quit).
 
@@ -109,8 +122,9 @@ the server, and their browsers need a secure (HTTPS) page. For a server others c
   point and the screen for the page, `runtime/web/` the browser audio and input, `runtime/linux/` the native
   headless entry point.
 - **`web/`:** the shared host of the page (the game's threads as workers on one shared memory, audio, input).
-- **`web-w2/`:** the page (the menu, which writes the game's `data\game.dat`; the game's picture on a canvas; the
-  rooms of online play) and the server (the files, the lobby, the relay of network matches).
+- **`web-w2/`:** the page (the menu, which writes the game's `data\game.dat`; the terrain editor, which makes the
+  game's terrain files; the game's picture on a canvas; the rooms of online play) and the server (the files, the
+  lobby, the relay of network matches).
 - **`deploy/`:** running it on a server of one's own, built there from a clone and a copy of the game.
 
 ## Credits

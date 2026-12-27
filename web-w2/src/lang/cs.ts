@@ -51,6 +51,8 @@ export const cs: Table = {
   'This movie cannot be played.': 'Tento filmeček nejde přehrát.',
   'Previous': 'Předchozí',
   'Next': 'Další',
+  'Draw a terrain of your own and play on it, at this computer or online.': 'Nakresli si vlastní terén a hraj na něm u tohoto počítače nebo online.',
+  'Terrain editor': 'Editor terénu',
 
   // ---- movies.ts (the Grenade and the Baseball Bat are among the weapons below)
   'movies': 'filmečky',
@@ -245,6 +247,8 @@ export const cs: Table = {
     'V místnosti zatím nikdo další není: zkopíruj pozvánku a pošli ji, nebo počkej na někoho ze seznamu.',
   '{0} has no team: give them one of the teams.': '{0} nemá tým: přiděl mu některý z týmů.',
   'Waiting for {0} to be ready.': 'Čeká se, až potvrdí připravenost: {0}.',
+  "This room's terrain needs another version of the page: load the page again.": 'Terén této místnosti potřebuje jinou verzi stránky: načti stránku znovu.',
+  "The room's terrain is being made…": 'Terén místnosti se připravuje…',
 
   // ---- the lobby's refusals (lobby.mjs sends the English sentence and its values)
   'You are in a room already.': 'Už jsi v místnosti.',
@@ -385,4 +389,73 @@ export const cs: Table = {
   "A player's address is too long.": 'Adresa hráče je příliš dlouhá.',
   'The team {0} belongs to no player.': 'Tým {0} nepatří žádnému hráči.',
   'The player {0} has no team.': 'Hráč {0} nemá tým.',
+
+  // ---- landsrc.ts
+  'My terrain': 'Můj terén',
+  'This is not a terrain file of this page.': 'Tohle není soubor s terénem pro tuto stránku.',
+  'This terrain was made by a newer version of the page.': 'Tento terén vyrobila novější verze stránky.',
+  'This terrain file is damaged.': 'Soubor s terénem je poškozený.',
+
+  // ---- lands.ts
+  'Your game folder has no theme "{0}".': 'Ve složce tvé hry není téma „{0}“.',
+  'Your game folder has no water "{0}".': 'Ve složce tvé hry není voda „{0}“.',
+  'This terrain has only {0} places for worms; {1} are needed.': (n: number, need: number) => `Tento terén má jen ${n} ${pl(n, 'místo', 'místa', 'míst')} pro červy, potřeba jich je ${need}.`,
+
+  // ---- menu.ts, main.ts: one's own terrains in the match
+  'My terrains': 'Moje terény',
+  'This terrain is not among your terrains any more.': 'Tento terén už mezi tvými terény není.',
+  'The theme "{0}" cannot be read.': 'Téma „{0}“ nejde načíst.',
+  "The room's terrain": 'Terén místnosti',
+  'Own terrain: {0}': 'Vlastní terén: {0}',
+  'This terrain is too detailed to send to a room: play it in a local game.': 'Tento terén je příliš podrobný, aby šel poslat do místnosti: zahraj si ho v místní hře.',
+  'This terrain came out differently here: load the page again.': 'Tento terén tu vyšel jinak: načti stránku znovu.',
+
+  // ---- landlist.ts ("This is not a terrain file of this page." is landsrc.ts's)
+  'my terrains': 'moje terény',
+  'New terrain': 'Nový terén',
+  'Load from a file': 'Načíst ze souboru',
+  'Your terrains are kept in this browser only: save one to a file to keep a copy.': 'Terény máš uložené jen v tomto prohlížeči: kopii si uchováš, když terén uložíš do souboru.',
+  'Keep': 'Ponechat',
+  'Delete': 'Smazat',
+  'A deleted terrain cannot be brought back, unless it was saved to a file.': 'Smazaný terén už nejde vrátit, pokud ho nemáš uložený v souboru.',
+  'Terrains cannot be kept in this browser (a private window, or no storage for pages).': 'V tomto prohlížeči nejde terény ukládat (anonymní okno, nebo stránky nemají úložiště).',
+  'You have no terrains yet. Draw one with "New terrain", or load one from a file.': 'Zatím nemáš žádný terén. Nakresli si ho tlačítkem „Nový terén“, nebo ho načti ze souboru.',
+  'No picture': 'Bez obrázku',
+  'Local play only: too detailed to send to a room.': 'Jen pro místní hru: je příliš podrobný, aby šel poslat do místnosti.',
+  'Edit': 'Upravit',
+  'Copy': 'Udělat kopii',
+  'Save to a file': 'Uložit do souboru',
+  '{0} places for worms': (n: number) => `${n} ${pl(n, 'místo', 'místa', 'míst')} pro červy`,
+  'The browser did not let the page change your terrains.': 'Prohlížeč stránce nedovolil změnit tvoje terény.',
+  'Delete "{0}"?': 'Smazat „{0}“?',
+
+  // ---- editor.ts ("Name" is online.ts's; "My terrain" landsrc.ts's; the line under the picture and the sentences
+  // of a theme that cannot be read and of a refused save are those of the list and the match menu)
+  'Save': 'Uložit',
+  'Save and play': 'Uložit a hrát',
+  'terrain editor': 'editor terénu',
+  'Cavern': 'Jeskyně',
+  'Theme': 'Téma',
+  'Water': 'Voda',
+  'Brush': 'Štětec',
+  'Eraser': 'Guma',
+  'Fill': 'Výplň',
+  'Brush size {0}': 'Velikost štětce {0}',
+  'Undo': 'Zpět',
+  'Redo': 'Znovu',
+  'Clear all': 'Vymazat vše',
+  'Invert': 'Obrátit',
+  'Load a picture': 'Načíst obrázek',
+  'Tools': 'Nástroje',
+  'Brush size': 'Velikost štětce',
+  'Left mouse button: the chosen tool. Right button: erase (with Fill, empty the ground under the pointer).':
+    'Levé tlačítko myši: zvolený nástroj. Pravé tlačítko: guma (s Výplní vyprázdní zem pod ukazatelem).',
+  'Stay': 'Zůstat',
+  'Discard': 'Zahodit',
+  'Changes that are not saved are lost when you leave the editor.': 'Neuložené změny se při odchodu z editoru ztratí.',
+  'Saved.': 'Uloženo.',
+  'Save the changes to "{0}"?': 'Uložit změny terénu „{0}“?',
+  'The browser cannot read this file as a picture.': 'Prohlížeč tento soubor nepřečte jako obrázek.',
+  'Your game folder has no theme "{0}": the terrain is shown in "{1}".': 'Ve složce tvé hry není téma „{0}“: terén se ukazuje v tématu „{1}“.',
+  'Your game folder has no water "{0}": the terrain gets "{1}".': 'Ve složce tvé hry není voda „{0}“: terén dostane vodu „{1}“.',
 };

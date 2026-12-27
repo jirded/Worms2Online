@@ -199,6 +199,25 @@ test('a room is made with its match; the list names its terrain, also when the h
   assert.equal(w.last('rooms').rooms[0].level, '');
 });
 
+test('a room on the host\'s own terrain: its text reaches the others as it is, the list names it', async () => {
+  const { page } = setup(), a = page(), b = page(), w = page();
+  w.say({ t: 'list' });
+  a.say({ t: 'create', player: 'Anna' });
+  b.say({ t: 'join', id: 'room1', player: 'Bob' });
+  const head = '{"w2land":1,"name":"Ostrov","theme":"Forest","water":"Water","cavern":false,"shape":"';
+  const land = head + 'Ab+/'.repeat(10000).slice(0, 40000 - head.length - 2) + '"}';   // a terrain's text of 40 000 characters
+  assert.equal(land.length, 40000);
+  const state = { match: { teams: [] }, level: 'my:Ostrov', rules: '', weapons: '', land, gen: 1 };
+  a.say({ t: 'state', state, reset: true });
+  assert.deepEqual(b.last('state').state, state);
+  await tick();
+  assert.equal(w.last('rooms').rooms[0].level, 'my:Ostrov');
+  b.say({ t: 'ready', ready: true });
+  const start = { game: 'AAAA', level: 'my:Ostrov', players: [1, 2], fastCpu: true, session: {}, land, sum: '0123456789abcdef' };
+  a.say({ t: 'start', start });
+  assert.deepEqual(b.last('start').start, start);
+});
+
 test('a member\'s own voices and worms\' names reach everybody in the room', () => {
   const { page } = setup(), a = page(), b = page();
   a.say({ t: 'create', player: 'Anna' });

@@ -1,7 +1,9 @@
 // Before a game starts: the files that say what it is to play, written into the save folder (OPFS, which the
 // game sees laid over its read-only game folder, so its data\game.dat is ours).
 //   data/game.dat  the match of the menu, on the template of the game folder's own game.dat (gamedat.ts)
-//   data/land.dat  the chosen ready-made terrain; removed for the game folder's own ("the original game's last terrain")
+//   data/land.dat  the chosen ready-made terrain, or one's own made in the page (lands.ts, landgen.ts); removed for
+//                  the game folder's own ("the original game's last terrain"), and once its round is over when it
+//                  is a room's terrain that is none of one's own (removeRoomFile)
 // The game folder comes from the server: /data-manifest lists it, /data/<path> is a file.
 import { SAVE_DIR } from './game';
 import { blankGame, cleanSpeech, toStock, writeMatch } from './gamedat';
@@ -101,6 +103,27 @@ export function levelsOf(m: Manifest): Level[] {
   }
   return out.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+/** the themes terrains are drawn in: the folders of Data/Level that hold a Level.dir, named as the folder writes
+ *  them, with the path of that Level.dir.  Sorted without the leading "-" (a variant of the theme next to it, the
+ *  one without the "-" first) and without regard to case. */
+export function themesOf(m: Manifest): { name: string; path: string }[] {
+  const out: { name: string; path: string }[] = [];
+  for (const f of m.files) {
+    const mm = 'd' in f ? null : /^data\/level\/([^/]+)\/level\.dir$/i.exec(f.p);
+    if (mm) out.push({ name: mm[1], path: f.p });
+  }
+  const key = (n: string) => n.replace(/^-/, '').toLowerCase();
+  return out.sort((a, b) => key(a.name).localeCompare(key(b.name)) || +a.name.startsWith('-') - +b.name.startsWith('-'));
+}
+/** the waters: the folders of Data/Water that hold a Water.dir */
+export function watersOf(m: Manifest): string[] {
+  const out: string[] = [];
+  for (const f of m.files) {
+    const mm = 'd' in f ? null : /^data\/water\/([^/]+)\/water\.dir$/i.exec(f.p);
+    if (mm) out.push(mm[1]);
+  }
+  return out.sort((a, b) => a.localeCompare(b));
+}
 
 /** a file of the game folder, from the server */
 export async function fileOf(path: string): Promise<Uint8Array> {
@@ -146,17 +169,36 @@ export async function buildGame(m: Manifest, s: MenuState, wins: number[], seed:
   applyScheme(stock, s.rules ? parseOpt(await fileOf(s.rules)) : null, s.weapons ? parseWep(await fileOf(s.weapons)) : null);
   return writeMatch(stock, s.match, seed, undefined, wins, s.display.background);
 }
+/** whether the save folder's data/land.dat is a room's terrain that is none of this page's own (writeRound's
+ *  `fromRoom`), and its removal under way (removeRoomFile) */
+let roomFile = false, roomFileGone: Promise<void> = Promise.resolve();
+/** Takes a room's terrain out of the save folder, when that is what it holds: another player's terrain does not
+ *  stay on this machine after the round.  Only while no game runs (the game reads the file).  Never throws: a
+ *  failure is logged, and the next call tries again. */
+export function removeRoomFile(log: (s: string) => void): void {
+  if (!roomFile) return;
+  roomFile = false;
+  roomFileGone = removeSave('data/land.dat').then(
+    () => log('[page] the room\'s terrain file is removed from the save folder'),
+    e => { roomFile = true; log(`[page] the room's terrain file cannot be removed from the save folder: ${e}`); });
+}
 /** writes a round's files into the save folder: its game.dat, the terrain (`level`: a file of the game folder,
- *  '' for the folder's own Data/land.dat) and this machine's picture settings.  In a network match the game.dat
- *  and the level are the host's, and `display.fastCpu` too (how the computer plays must not differ). */
-export async function writeRound(game: Uint8Array, level: string, display: DisplayState, log: (s: string) => void): Promise<void> {
+ *  '' for the folder's own Data/land.dat; `land`: a terrain file made in the page, written instead of `level`'s,
+ *  which then only names it; `fromRoom`: `land` is a room's terrain that is none of one's own, removed after the
+ *  round) and this machine's picture settings.  In a network match the game.dat and the level are the host's, and
+ *  `display.fastCpu` too (how the computer plays must not differ). */
+export async function writeRound(game: Uint8Array, level: string, display: DisplayState, log: (s: string) => void, land?: Uint8Array, fromRoom = false): Promise<void> {
+  await roomFileGone;                                    // a room's terrain being removed: before this round's
   await writeSave('data/game.dat', game);
   await removeSave('data/stats.dat');                    // the last round's: this round writes its own
-  if (level) {
+  if (land && fromRoom) roomFile = true;
+  if (land) await writeSave('data/land.dat', land);
+  else if (level) {
     const land = await fileOf(level);
     if (!(land[0] === 0x4c && land[1] === 0x4e && land[2] === 0x44 && land[3] === 0x1a)) throw new Error(tx('{0} is not a terrain file.', level));
     await writeSave('data/land.dat', land);
   } else await removeSave('data/land.dat');
+  if (!(land && fromRoom)) roomFile = false;             // a room's terrain that was there is written over
   // the picture: the modules' settings (the save folder's files are read before the game folder's)
   const ascii = (t: string) => Uint8Array.from(t, ch => ch.charCodeAt(0));
   const sizes = sizesOf(display.screen, ...viewportPixels());
@@ -167,9 +209,10 @@ export async function writeRound(game: Uint8Array, level: string, display: Displ
 
 /** writes what the game is to play: one round of the match, `wins` being the rounds each team has won so far.
  *  `seed`: the random seed, for a network match (every machine's file must have the same); else one is drawn.
+ *  `land`: the terrain file of one's own terrain the menu's level names (writeRound).
  *  Throws with a sentence for the player when it cannot. */
-export async function prepareMatch(m: Manifest, s: MenuState, log: (s: string) => void, wins: number[] = [], seed = crypto.getRandomValues(new Uint32Array(1))[0]): Promise<void> {
-  await writeRound(await buildGame(m, s, wins, seed), s.level, s.display, log);
+export async function prepareMatch(m: Manifest, s: MenuState, log: (s: string) => void, wins: number[] = [], seed = crypto.getRandomValues(new Uint32Array(1))[0], land?: Uint8Array): Promise<void> {
+  await writeRound(await buildGame(m, s, wins, seed), s.level, s.display, log, land);
   if (s.match.net) log(`[page] a network match: ${s.match.net.players.map((p, i) => `${p.name}${i === s.match.net!.me ? ' (this machine)' : ''}`).join(', ')}; the room "${s.match.net.players[0].address ?? ''}", seed ${seed}`);
   log(`[page] match written:${s.match.teams.map(t => `${t.name} (${t.control}${s.match.net && t.control === 'human' ? ` of player ${t.player ?? 0}` : ''}${t.speech ? `, voices ${t.speech}` : ''})`).join(' v ')}, ${s.match.wormsPerTeam} worms of ${s.match.energy}, turns of ${s.match.turnTime} s, terrain ${s.level || 'the game folder\'s own'}, rules ${s.rules || 'the game.dat\'s'}, weapons ${s.weapons || 'the game.dat\'s'}`);
 }

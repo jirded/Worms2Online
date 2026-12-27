@@ -5,8 +5,10 @@
 # the compiled modules and logs,
 /out/
 # screenshots (they show the game's art), the game's own data and saves.
-# The working notes and the development scripts (dev/) stay on the machine they are written on.
+# The working notes and the development scripts (dev/) stay on the machine they are written on,
+# and so do the designs and plans of the work (docs/).
 /dev/
+/docs/
 *.dir
 *.img
 *.st1
