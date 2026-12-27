@@ -209,7 +209,11 @@ export function mountOnline(root: HTMLElement, h: OnlineHooks): Online {
   const passLabel = el('span'), passCancel = button(tx('Not now'));
   const passForm = el('form', { className: 'oform opass' }, passLabel, joinPass, el('button', { type: 'submit', className: 'small', textContent: tx('Join') }), passCancel);
   const newBtn = button(tx('Make a new room'), 'small strong newroom');
-  const listView = el('div', {}, el('div', { className: 'ohead' }, el('label', { className: 'field oname' }, el('span', { textContent: tx('Your name') }), nameInput), newBtn), listBox, passForm);
+  // where to find somebody to play with: the page's own link (index.html), nothing when the page has none
+  const meetUrl = document.querySelector<HTMLAnchorElement>('#discord')?.href ?? '';
+  const meetNote = el('p', { className: 'note meetnote', hidden: !meetUrl }, tx('Nobody to play with? Arrange a match on Discord:'), ' ',
+    el('a', { href: meetUrl, target: '_blank', rel: 'noopener noreferrer', textContent: tx('Join the Discord server') }));
+  const listView = el('div', {}, el('div', { className: 'ohead' }, el('label', { className: 'field oname' }, el('span', { textContent: tx('Your name') }), nameInput), newBtn), listBox, passForm, meetNote);
   // the new room
   const roomName = text({ maxLength: 40, placeholder: tx('The room\'s name'), ariaLabel: tx('The room\'s name') });
   const roomPass = text({ maxLength: 64, placeholder: tx('None: a public room'), ariaLabel: tx('The room\'s password, for a private room') });
