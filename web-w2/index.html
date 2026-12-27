@@ -40,6 +40,11 @@
             <strong data-t>Online game</strong>
             <span data-t>Against other people: join a room from the list, or make your own.</span>
           </button>
+          <!-- shown when the game folder has the game's movies (src/movies.ts) -->
+          <button id="go-movies" type="button" class="choice wide" hidden>
+            <strong data-t>Movies</strong>
+            <span data-t>The films that came with the game: the intro and the worms' short misadventures.</span>
+          </button>
         </nav>
         <p id="backrow"><button id="back" type="button" class="link" data-t>← Back</button></p>
         <section id="result" aria-live="polite" hidden>
@@ -51,6 +56,7 @@
             <tbody id="result-rows"></tbody>
           </table>
         </section>
+        <section id="movies" class="panel" aria-label="Movies" data-ta></section>
         <section id="online" class="panel" aria-label="Online play" data-ta></section>
         <section id="match" aria-label="Match" data-ta></section>
       </div>
@@ -98,6 +104,13 @@
   <h2 id="terrain-title" data-t>terrain</h2>
   <canvas id="terrain-large" width="1920" height="696"></canvas>
   <div class="actions"><button id="terrain-close" type="button" data-t>Close</button></div>
+</dialog>
+
+<dialog id="moviedlg" aria-labelledby="movie-title">
+  <h2 id="movie-title"></h2>
+  <video id="movie-video" controls playsinline></video>
+  <p id="movie-bad" class="note bad" hidden data-t>This movie cannot be played.</p>
+  <div class="actions"><span id="movie-count"></span><button id="movie-prev" type="button" data-t>Previous</button><button id="movie-next" type="button" data-t>Next</button><button id="movie-close" type="button" data-t>Close</button></div>
 </dialog>
 
 <dialog id="schemedlg" aria-labelledby="scheme-title">

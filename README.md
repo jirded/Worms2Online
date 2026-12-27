@@ -16,7 +16,8 @@ menu of its own and writes the files the game reads.
 
 - 2 to 6 teams, each played by a person or the computer (easy, good, hard).
 - Team and worm names (or random ones), each team's voices, worms per team, energy, turn time.
-- The rules and weapons of the game folder's schemes, said in words and compared.
+- The rules and weapons of the game folder's schemes, and the original front end's own "Default" scheme (read
+  out of `frontend.exe`), said in words and compared.
 - The game folder's ready-made terrains, with a picture of the chosen one.
 - Matches of several rounds, with the result of each.
 - The picture can be the size of the screen with zooming (W2-Plus's `wkReSolution.dll`, translated like the
@@ -39,6 +40,11 @@ menu of its own and writes the files the game reads.
   menu. German comes from this repository (`web-w2/gamelang/`: our own translation, by the numbers of the
   game's sentences); Czech from the game folder, when W2-Plus set it up for Czech (`cs.dw2lang`), because
   Czech letters need that folder's font. Names can have the letters the folder's font has.
+
+**Movies**
+
+- The game's intro and short films (the `.mp4` files of GOG's install), to watch one by one or all in a row.
+  The original front end played them; the page does, when the game folder has them.
 
 **Not there yet:** new random terrain; accounts and moderation.
 
@@ -80,8 +86,8 @@ makes it write every 60th frame as a PNG. `node --test web-w2/test/*.test.mjs` r
 node web-w2/server.mjs --data "/path/to/Worms 2" --port 8095
 ```
 
-Open **http://localhost:8095/** in Chrome and choose **Local game** or **Online game**. The game folder is only
-read; what the game writes, and your settings, stay in this browser.
+Open **http://localhost:8095/** in Chrome and choose **Local game**, **Online game** or **Movies**. The game
+folder is only read; what the game writes, and your settings, stay in this browser.
 
 - **Local game:** set up the match and press **Play**.
 - **Online game:** give yourself a name, then join a room from the list or make your own. In a room, set your worm

@@ -53,8 +53,15 @@ rsync -a --info=progress2 "/path/to/Worms 2/" root@<server>:/srv/worms2/game-src
 
 The whole install can be sent as it is: the site will not serve it. The build makes a clean copy of it in
 `/srv/worms2/game` (only what the game and the page read: its pictures, sounds, voices, terrain themes, the
-ready-made terrains, the schemes, the music, W2-Plus's language files; none of the install's other programs and none of its owner's own
-files: the last match's `game.dat`, saves, teams), and that copy is what the site serves.
+ready-made terrains, the schemes, the music, W2-Plus's language files, the movies as GOG's `.mp4` files; none of
+the install's other programs and none of its owner's own files: the last match's `game.dat`, saves, teams), and
+that copy is what the site serves. The page offers the movies only when the copy has them; to add them to a
+copy made before, put the install's `*.mp4` into `/srv/worms2/game`.
+
+The original front end's own scheme, "Default", is no file of an install: `frontend.exe` carries it. The copy
+gets it as `Options/Default.opt` and `Weapons/Default.wep`, read out of the front end when the copy is made. To
+add it to a copy made before (which has no `frontend.exe`), give the front end from anywhere:
+`node web-w2/fescheme.mjs /path/to/frontend.exe /srv/worms2/game`.
 
 ## Building, on the server
 

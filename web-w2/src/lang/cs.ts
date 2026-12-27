@@ -46,6 +46,22 @@ export const cs: Table = {
   'Rules': 'Pravidla',
   'Weapons': 'Zbraně',
   'Language': 'Jazyk',
+  'Movies': 'Filmečky',
+  "The films that came with the game: the intro and the worms' short misadventures.": 'Filmečky, které byly u hry: intro a krátké příhody červů.',
+  'This movie cannot be played.': 'Tento filmeček nejde přehrát.',
+  'Previous': 'Předchozí',
+  'Next': 'Další',
+
+  // ---- movies.ts (the Grenade and the Baseball Bat are among the weapons below)
+  'movies': 'filmečky',
+  'Play all': 'Přehrát vše',
+  'Play {0}': 'Přehrát: {0}',
+  'Intro': 'Intro',
+  'Armageddon': 'Armageddon',
+  'One-armed bandit': 'Výherní automat',
+  'Ping-pong': 'Ping-pong',
+  'Television': 'Televize',
+  'Video camera': 'Videokamera',
 
   // ---- main.ts
   'This page needs a secure address (https or localhost).': 'Stránka potřebuje zabezpečenou adresu (https nebo localhost).',

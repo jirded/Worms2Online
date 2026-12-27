@@ -24,11 +24,16 @@ export function findFile(m: Manifest, path: string): string | null {
   for (const f of m.files) if (!('d' in f) && f.p.toLowerCase() === want) return f.p;
   return null;
 }
-/** the schemes of the game folder: the rules (Options/<name>.opt) and the weapons (Weapons/<name>.wep) */
-export interface SchemeFile { path: string; name: string }
+/** The schemes of the game folder: the rules (Options/<name>.opt) and the weapons (Weapons/<name>.wep).  The one
+ *  called "Default" is the original front end's own scheme, which is no file of an install: the server lists it
+ *  from frontend.exe (fescheme.mjs).  It comes first, under that word in the page's language, marked `builtIn`:
+ *  the menu's first choice (menu.ts). */
+export interface SchemeFile { path: string; name: string; builtIn?: boolean }
 export function schemesOf(m: Manifest): { rules: SchemeFile[]; weapons: SchemeFile[] } {
+  const builtIn = (s: { file: string }) => s.file.toLowerCase() === 'default';
   const pick = (re: RegExp) => m.files.filter(f => !('d' in f)).map(f => ({ path: f.p, mm: re.exec(f.p) })).filter(x => x.mm)
-    .map(x => ({ path: x.path, name: x.mm![1] })).sort((a, b) => a.name.localeCompare(b.name));
+    .map(x => ({ path: x.path, file: x.mm![1] })).sort((a, b) => +builtIn(b) - +builtIn(a) || a.file.localeCompare(b.file))
+    .map(x => builtIn(x) ? { path: x.path, name: tx('Default'), builtIn: true } : { path: x.path, name: x.file });
   return { rules: pick(/^options\/([^/]+)\.opt$/i), weapons: pick(/^weapons\/([^/]+)\.wep$/i) };
 }
 /** the sound banks: the folders of Data/Wav/Speech that hold voices (the voices in that folder itself are the

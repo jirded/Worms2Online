@@ -25,6 +25,7 @@ import type { RoundStats } from './stats';
 import { tracksOf } from './music';
 import { language, t, translatePage } from './i18n';
 import { mountLanguagePicker } from './langpick';
+import { mountMovies, moviesOf } from './movies';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const q = new URLSearchParams(location.search);
@@ -106,17 +107,20 @@ function showResult(title: string, text: string, r: RoundStats | null) {
 let busy = false;
 /** What the start page shows (the user, 2026-12-14): first the choice of a local or an online game; then the
  *  local game's menu as it always was, or online: the list of rooms alone, from it a new room with everything
- *  it can be set to, or a room joined (online.ts has those three).  style.css shows what belongs to each by
- *  body[data-view]: home, local, rooms, new, room. */
-let place: 'home' | 'local' | 'online' = 'home';
+ *  it can be set to, or a room joined (online.ts has those three).  Beside the two, when the game folder has
+ *  them: the game's movies (movies.ts).  style.css shows what belongs to each by body[data-view]: home, local,
+ *  rooms, new, room, movies. */
+let place: 'home' | 'local' | 'online' | 'movies' = 'home';
 const backBtn = $<HTMLButtonElement>('back');
+const movies = mountMovies($('movies'), dataUrl, log);
 /** the page's languages (i18n.ts, langpick.ts): choosing another loads the page anew, so not in a room or a match */
 const langPick = mountLanguagePicker($('lang'));
 const viewNow = () => place === 'online' ? online?.view() ?? 'rooms' : place;
-function go(to: 'home' | 'local' | 'online'): boolean {
+function go(to: 'home' | 'local' | 'online' | 'movies'): boolean {
   if (busy || session || !online) return false;
   if (!online.show(to === 'online' ? 'rooms' : 'off')) return false;      // in a room: it is left first
   place = to;
+  if (to === 'movies') movies.show();
   refresh(); ready();
   window.scrollTo({ top: 0 });
   return true;
@@ -128,7 +132,7 @@ function refresh() {
   const v = viewNow(), inRoom = place === 'online' && !!online?.inRoom(), guest = inRoom && !online!.isHost();
   document.body.dataset.view = v;
   const saysReady = guest && !session;
-  playBtn.disabled = busy || place === 'home' || (place === 'online' && !inRoom) || (guest && !!session);
+  playBtn.disabled = busy || place === 'home' || place === 'movies' || (place === 'online' && !inRoom) || (guest && !!session);
   playBtn.textContent = saysReady ? (online!.ready() ? t('Not ready') : t('Ready')) : session ? t('Play round {0}', session.round) : t('Play');
   playBtn.classList.toggle('isready', saysReady && online!.ready());
   endBtn.hidden = !session || place === 'online' && !(inRoom && !guest);
@@ -138,6 +142,7 @@ function refresh() {
 }
 $('go-local').addEventListener('click', () => go('local'));
 $('go-online').addEventListener('click', () => go('online'));
+$('go-movies').addEventListener('click', () => go('movies'));
 backBtn.addEventListener('click', () => { if (viewNow() === 'new') online?.show('rooms'); else go('home'); });
 function setSession(s: Session | null) {
   session = s;
@@ -208,6 +213,10 @@ function gameFolder(): Promise<Manifest> {
     menu.setSchemes(s.rules, s.weapons, hasTemplate(m), rulesTimes);
     schemeInfo.setLists({ rules: s.rules, weapons: s.weapons, hasLast: hasTemplate(m) });
     schemeInfo.show(menu.state().rules, menu.state().weapons);
+    // the game's movies, when the folder has them: the start page's third choice
+    const films = moviesOf(m.files.filter(f => !('d' in f)).map(f => f.p));
+    movies.set(films);
+    $('go-movies').hidden = !films.length;
     if (!game && !busy) ready();
     // which letters a name can have: those of the folder's font (a folder W2-Plus set up for a language)
     void folderLanguage(m).then(l => {
@@ -415,5 +424,5 @@ void gameFolder().catch(e => { log(`[page] ${e}`); say(String(e instanceof Error
 mountLandscape($<HTMLCanvasElement>('land'));
 mountStars($('stars'));
 log(`[page] loaded: ${navigator.userAgent}`);
-(window as any).__shell = { play, log, lines, menu, online, go, view: viewNow,
+(window as any).__shell = { play, log, lines, menu, online, movies, go, view: viewNow,
   state: () => ({ running: !!game, status: status.textContent, session, result: resultEl.hidden ? null : `${$('result-title').textContent}: ${$('result-text').textContent} ${$('result-score').textContent}` }) };

@@ -43,6 +43,22 @@ export const de: Table = {
   'Rules': 'Regeln',
   'Weapons': 'Waffen',
   'Language': 'Sprache',
+  'Movies': 'Filme',
+  "The films that came with the game: the intro and the worms' short misadventures.": 'Die Filme, die dem Spiel beilagen: das Intro und die kurzen Missgeschicke der Würmer.',
+  'This movie cannot be played.': 'Dieser Film lässt sich nicht abspielen.',
+  'Previous': 'Vorheriger',
+  'Next': 'Nächster',
+
+  // ---- movies.ts (the Grenade and the Baseball Bat are among the weapons below)
+  'movies': 'Filme',
+  'Play all': 'Alle abspielen',
+  'Play {0}': '{0} abspielen',
+  'Intro': 'Intro',
+  'Armageddon': 'Armageddon',
+  'One-armed bandit': 'Einarmiger Bandit',
+  'Ping-pong': 'Tischtennis',
+  'Television': 'Fernsehen',
+  'Video camera': 'Videokamera',
 
   // ---- main.ts
   'This page needs a secure address (https or localhost).': 'Diese Seite braucht eine sichere Adresse (https oder localhost).',

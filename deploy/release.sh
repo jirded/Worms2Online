@@ -27,12 +27,12 @@ if [ -f "$ROOT/web-w2/build.mjs" ]; then
   [ -f "$ROOT/web-w2/dist/index.html" ] || { echo "no built page: run node web-w2/build.mjs"; exit 1; }
   [ -f "$ROOT/out/web/w2.wasm" ] || { echo "no module: run tools/w2_web_build.sh"; exit 1; }
   [ "$ROOT/web-w2/dist/main.js" -nt "$ROOT/web-w2/src/main.ts" ] || echo "NOTE: web-w2/dist is older than web-w2/src/main.ts: built before the last change?"
-  APP_FILES=("$ROOT/web-w2/server.mjs" "$ROOT/web-w2/relay.mjs" "$ROOT/web-w2/lobby.mjs" "$ROOT/web-w2/ws.mjs" "$ROOT/web-w2/dist")
+  APP_FILES=("$ROOT/web-w2/server.mjs" "$ROOT/web-w2/relay.mjs" "$ROOT/web-w2/lobby.mjs" "$ROOT/web-w2/ws.mjs" "$ROOT/web-w2/fescheme.mjs" "$ROOT/web-w2/dist")
   MODULE="$ROOT/out/web/w2.wasm"; COPY="$ROOT/../games/worms2-public"
   [ -z "$GAME" ] || [ -f "$COPY/worms2.exe" ] || { echo "no clean copy of the game: run deploy/game_copy.sh"; exit 1; }
 elif [ -f "$ROOT/app/web-w2/server.mjs" ]; then
   FROM="release folder $ROOT"
-  APP_FILES=("$ROOT/app/web-w2/server.mjs" "$ROOT/app/web-w2/relay.mjs" "$ROOT/app/web-w2/lobby.mjs" "$ROOT/app/web-w2/ws.mjs" "$ROOT/app/web-w2/dist")
+  APP_FILES=("$ROOT/app/web-w2/server.mjs" "$ROOT/app/web-w2/relay.mjs" "$ROOT/app/web-w2/lobby.mjs" "$ROOT/app/web-w2/ws.mjs" "$ROOT/app/web-w2/fescheme.mjs" "$ROOT/app/web-w2/dist")
   MODULE="$ROOT/app/out/web/w2.wasm"; COPY="$ROOT/game"
   [ -f "$MODULE" ] || { echo "no module in $ROOT/app/out/web"; exit 1; }
   [ -z "$GAME" ] || [ -f "$COPY/worms2.exe" ] || { echo "this release folder has no game in it (it was made without --game)"; exit 1; }

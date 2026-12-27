@@ -27,9 +27,11 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createRelay } from './relay.mjs';
 import { createLobby } from './lobby.mjs';
+import { DEFAULT_FILES, defaultScheme } from './fescheme.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -50,6 +52,9 @@ if (!DATA || !fs.existsSync(path.join(DATA, 'worms2.exe'))) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json',
   '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' };
+// The game folder's files are bytes to the page, but for what a <video> of it plays by the file's own type: the
+// game's movies (src/movies.ts).
+const DATA_MIME = { '.mp4': 'video/mp4' };
 // What the page may do: its own scripts, styles, workers, files and sockets, and the game module (WebAssembly).
 const CSP = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' data: blob:", "media-src 'self' blob:",
   "connect-src 'self'", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
@@ -68,7 +73,39 @@ async function manifest() {
     }
   }
   await walk(DATA, '');
+  await builtIn(files);
   return { v: 1, files, blocks: { url: '/data-blocks/', size: BLOCK, max: MAX_RUN } };
+}
+// The original front end's own scheme, "Default" (fescheme.mjs): no file of the game folder, frontend.exe
+// carries it.  For a folder that has the front end, its rules and weapons are listed and served as two files
+// beside the folder's own schemes (Options/Default.opt, Weapons/Default.wep), which the page then offers like
+// those.  They are not on the disk: the game folder is only read.  A file of that name in the folder is the
+// folder's (a public server's clean copy has the two as real files, and no front end: deploy/game_copy.sh).
+let extra = new Map();               // such a file's path in lower case -> its bytes
+let frontEnd = { mark: '', scheme: { opt: null, wep: null } };
+async function builtIn(files) {
+  const next = new Map(), exe = files.find(f => !f.d && f.p.toLowerCase() === 'frontend.exe');
+  if (exe) {
+    const mark = `${exe.s}:${exe.m}`;
+    if (frontEnd.mark !== mark) {
+      frontEnd = { mark, scheme: defaultScheme(await fsp.readFile(path.join(DATA, exe.p))) };
+      console.log(`the front end's Default scheme: ${frontEnd.scheme.opt ? 'rules' : 'no rules'}, ${frontEnd.scheme.wep ? 'weapons' : 'no weapons'}`);
+    }
+    for (const kind of ['opt', 'wep']) {
+      const body = frontEnd.scheme[kind], [sub, name] = DEFAULT_FILES[kind];
+      if (!body) continue;
+      const dir = files.find(f => f.d && f.p.toLowerCase() === sub.toLowerCase())?.p, p = `${dir ?? sub}/${name}`;
+      if (files.some(f => !f.d && f.p.toLowerCase() === p.toLowerCase())) continue;
+      if (!dir) files.push({ p: sub, d: 1 });
+      files.push({ p, s: body.length, m: exe.m });
+      next.set(p.toLowerCase(), body);
+    }
+  }
+  extra = next;
+}
+/** such a file by the path a URL asks for, or null */
+function builtInFile(urlPath) {
+  try { return extra.get(urlPath.split('/').filter(Boolean).map(decodeURIComponent).join('/').toLowerCase()) ?? null; } catch { return null; }
 }
 // The walk takes seconds on a slow disk (14 s for Worms 2's 4800 files on WSL's /mnt/c), and the page waits for it
 // before the game starts: it is made when the server starts and kept.  An answer older than 30 s (the public
@@ -147,28 +184,38 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }, await manifestCached());
     }
     if (p.startsWith('/data-blocks/')) {
-      const f = inside(DATA, p.slice('/data-blocks/'.length));
-      if (!f || !fs.existsSync(f)) return send(res, 404, {}, 'not found');
-      const size = (await fsp.stat(f)).size, b = +(url.searchParams.get('b') ?? 0), n = +(url.searchParams.get('n') ?? 1);
+      const f = inside(DATA, p.slice('/data-blocks/'.length)), own = f && fs.existsSync(f);
+      const v = own ? null : builtInFile(p.slice('/data-blocks/'.length));
+      if (!own && !v) return send(res, 404, {}, 'not found');
+      const size = v ? v.length : (await fsp.stat(f)).size, b = +(url.searchParams.get('b') ?? 0), n = +(url.searchParams.get('n') ?? 1);
       const start = b * BLOCK, end = Math.min(size, (b + n) * BLOCK);
       if (!(Number.isInteger(b) && b >= 0 && Number.isInteger(n) && n >= 1 && n <= MAX_RUN) || start >= size) return send(res, 416, {}, '');
-      const body = await readRange(f, start, end - start);
+      const body = v ? v.subarray(start, end) : await readRange(f, start, end - start);
       return send(res, 200, { 'Content-Type': 'application/octet-stream', 'Content-Length': body.length, 'Cache-Control': 'no-cache' }, req.method === 'HEAD' ? '' : body);
     }
     if (p.startsWith('/data/')) {
       const f = inside(DATA, p.slice('/data/'.length));
-      if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, {}, 'not found');
+      if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
+        const v = builtInFile(p.slice('/data/'.length));   // the front end's Default scheme: not on the disk
+        if (!v) return send(res, 404, {}, 'not found');
+        return send(res, 200, { 'Content-Type': 'application/octet-stream', 'Content-Length': v.length, 'Cache-Control': 'no-cache' }, req.method === 'HEAD' ? '' : v);
+      }
       const size = (await fsp.stat(f)).size, m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+      const type = DATA_MIME[path.extname(f).toLowerCase()] ?? 'application/octet-stream';
+      // Streamed, not read into memory, and the file is let go when the browser hangs up: a <video> asks for
+      // "the rest of the file" (bytes=N-) and stops listening once it has what it wants.
+      const stream = range => pipeline(fs.createReadStream(f, range), res, () => {});
       if (m) {
         const start = +m[1], end = Math.min(size - 1, m[2] ? +m[2] : size - 1);
         if (start > end) return send(res, 416, { 'Content-Range': `bytes */${size}` }, '');
-        const body = await readRange(f, start, end - start + 1);
-        return send(res, 206, { 'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': body.length, 'Accept-Ranges': 'bytes' }, req.method === 'HEAD' ? '' : body);
+        res.writeHead(206, { ...ISO, 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes' });
+        if (req.method === 'HEAD') return res.end();
+        return stream({ start, end });
       }
-      // a whole file (the menu's terrain picture, a voice to hear, the music): streamed, not read into memory
-      res.writeHead(200, { ...ISO, 'Content-Type': 'application/octet-stream', 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
+      // a whole file (the menu's terrain picture, a voice to hear, the music)
+      res.writeHead(200, { ...ISO, 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
       if (req.method === 'HEAD') return res.end();
-      return fs.createReadStream(f).on('error', () => res.destroy()).pipe(res);
+      return stream({});
     }
     if (p === '/game.wasm') return sendWhole(req, res, await whole(WASM, PUBLIC), 'application/wasm');
     const f = inside(DIST, p === '/' ? 'index.html' : p);

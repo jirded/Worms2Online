@@ -20,7 +20,7 @@ export interface MenuState {
   /** the picture: its size, zooming, smoothing, blood (display.ts) */
   display: DisplayState;
 }
-export interface SchemeChoice { path: string; name: string }
+export interface SchemeChoice { path: string; name: string; /** the original front end's own "Default" scheme */ builtIn?: boolean }
 /** The page's viewport in device pixels, as it is now: what the picture fills when the game starts (the stage
  *  covers the viewport), so a picture of this shape has no bars beside it.  Not the screen: a browser window
  *  is wider for its height than the screen it is on. */
@@ -145,8 +145,10 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
       render(); keep();
     }, () => { /* the file cannot be read: Play will say so */ });
   }
-  /** one of the folder's schemes is always chosen: the one named, else "Worms", else the first */
-  const pick = (list: SchemeChoice[], now: string) => list.some(s => s.path === now) ? now : (list.find(s => s.name.toLowerCase() === 'worms') ?? list[0])?.path ?? '';
+  /** one of the folder's schemes is always chosen: the one named, else the original front end's own "Default"
+   *  (what its menus start from), else "Worms", else the first */
+  const pick = (list: SchemeChoice[], now: string) => list.some(s => s.path === now) ? now
+    : (list.find(s => s.builtIn) ?? list.find(s => s.name.toLowerCase() === 'worms') ?? list[0])?.path ?? '';
   const keep = () => { if (!room) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode: not kept */ } onChange(); };
   const perTeamMax = () => Math.min(WORMS, Math.floor(MAX_WORMS_IN_ALL / st.match.teams.length));
 
