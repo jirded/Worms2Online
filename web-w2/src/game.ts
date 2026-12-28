@@ -132,16 +132,24 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
       w.postMessage({ memory: proc.memory, ptr: r.ptr, url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay`, alive: !!o.alive });
       undo.push(() => w.terminate());
     });
-    let audio: AudioHandle | null = null;
-    try { audio = await attachAudio(proc, { context: o.audio, log }); } catch (e) { log(`[page] audio: ${e}`); void o.audio.close().catch(() => {}); }
-    if (audio) { const a = audio; undo.push(() => a.detach()); }
-    // the music: the game's CD player, played from the game folder's files (it registers when the game opens the CD)
-    if (audio && o.tracks && (o.musicVolume ?? 0) > 0) {
-      let gone = false;
-      undo.push(() => { gone = true; });
-      void attachMusic(proc, o.tracks, { element: o.music, context: o.audio, volume: o.musicVolume!, log })
-        .then(m => { if (gone) m.detach(); else undo.push(() => m.detach()); }, e => log(`[music] ${e}`));
-    }
+    // The sound is attached BESIDE the start, not before it.  It was waited for, and where a browser never gets
+    // its sound going (the worklet's module that never loads: a machine with no sound output is the suspect) the
+    // page then showed a black picture for good, with no error and no word: the game ran behind it unseen.
+    // The music is the game's CD player, played from the game folder's files (it registers when the game opens
+    // the CD); it needs the sound's context, so it comes after it.
+    let soundGone = false;
+    undo.push(() => { soundGone = true; });
+    const soundLate = setTimeout(() => log('[page] the sound has not started after 3 s: the game goes on without it'), 3000);
+    undo.push(() => clearTimeout(soundLate));
+    void attachAudio(proc, { context: o.audio, log }).then((a: AudioHandle) => {
+      clearTimeout(soundLate);
+      if (soundGone) { a.detach(); return; }
+      undo.push(() => a.detach());
+      if (o.tracks && (o.musicVolume ?? 0) > 0) {
+        void attachMusic(proc, o.tracks, { element: o.music, context: o.audio, volume: o.musicVolume!, log })
+          .then(m => { if (soundGone) m.detach(); else undo.push(() => m.detach()); }, e => log(`[music] ${e}`));
+      }
+    }, e => { clearTimeout(soundLate); log(`[page] audio: ${e}`); void o.audio.close().catch(() => {}); });
     // The game draws its own cursor and moves it by the mouse's travel: the page takes the pointer at a click on
     // the picture (pointer lock).  Chrome gives the pointer back at Escape and keeps that key press to itself, so
     // the game's Escape (its menu) is sent from here when the lock ends that way.
