@@ -12,6 +12,7 @@ import { parseStats, type RoundStats } from './stats';
 import { optionsIni, resolutionIni, sizesOf, type DisplayState } from './display';
 import { viewportPixels, type Level, type MenuState } from './menu';
 import { tn, tx } from './i18n';
+import { landThemes } from './land';
 
 export interface Manifest { files: ({ p: string; s: number; m: number } | { p: string; d: 1 })[] }
 
@@ -125,6 +126,40 @@ export function watersOf(m: Manifest): string[] {
   return out.sort((a, b) => a.localeCompare(b));
 }
 
+/** A path as the game names it, as a path of the game folder: the runtime's own reading (runtime/fileio.c
+ *  rel_of: no drive, no Team17's c:\nw2\, no ".\", "/" between the parts, ".." taken out). */
+function folderPath(win: string): string {
+  let p = win.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '').replace(/^\/+/, '').replace(/^nw2\/+/i, '');
+  while (p.startsWith('./')) p = p.slice(2);
+  const parts: string[] = [];
+  for (const part of p.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') parts.pop(); else parts.push(part);
+  }
+  return parts.join('/');
+}
+/** The file of a theme a terrain file names that the game folder does not have (the game opens <level
+ *  theme>\Level.dir and <water theme>\Water.dir, and ends while it loads when one is not there), as a path of
+ *  the game folder; null when both are there, and when the file's themes cannot be read (landThemes). */
+export function missingTheme(m: Manifest, land: Uint8Array): string | null {
+  const names = landThemes(land);
+  if (!names) return null;
+  for (const path of [`${folderPath(names.level)}/Level.dir`, `${folderPath(names.water)}/Water.dir`]) if (!findFile(m, path)) return path;
+  return null;
+}
+
+/** the sentence for the player when a terrain file names a theme the game folder lacks, or null */
+export function themeProblem(m: Manifest, land: Uint8Array): string | null {
+  const path = missingTheme(m, land);
+  return path ? tx('This terrain cannot be played here: the game folder has no {0}.', path) : null;
+}
+/** the terrain file of a level of the game folder ('': the folder's own Data/land.dat), or null when the folder
+ *  has no terrain of its own */
+export async function levelFile(m: Manifest, level: string): Promise<Uint8Array | null> {
+  const path = level || findFile(m, 'data/land.dat');
+  return path ? await fileOf(path) : null;
+}
+
 /** a file of the game folder, from the server */
 export async function fileOf(path: string): Promise<Uint8Array> {
   const r = await fetch(dataUrl(path));
@@ -186,18 +221,21 @@ export function removeRoomFile(log: (s: string) => void): void {
  *  '' for the folder's own Data/land.dat; `land`: a terrain file made in the page, written instead of `level`'s,
  *  which then only names it; `fromRoom`: `land` is a room's terrain that is none of one's own, removed after the
  *  round) and this machine's picture settings.  In a network match the game.dat and the level are the host's, and
- *  `display.fastCpu` too (how the computer plays must not differ). */
-export async function writeRound(game: Uint8Array, level: string, display: DisplayState, log: (s: string) => void, land?: Uint8Array, fromRoom = false): Promise<void> {
+ *  `display.fastCpu` too (how the computer plays must not differ).
+ *  Throws with a sentence for the player, before anything is written, when the terrain is no terrain file or
+ *  names a theme the game folder `m` lacks: the game would end while loading it, saying nothing. */
+export async function writeRound(m: Manifest, game: Uint8Array, level: string, display: DisplayState, log: (s: string) => void, land?: Uint8Array, fromRoom = false): Promise<void> {
   await roomFileGone;                                    // a room's terrain being removed: before this round's
+  const file = land ?? (level ? await fileOf(level) : undefined);
+  if (file && !land && !(file[0] === 0x4c && file[1] === 0x4e && file[2] === 0x44 && file[3] === 0x1a)) throw new Error(tx('{0} is not a terrain file.', level));
+  // the folder's own terrain is fetched only to be looked at: when that fails the game is left to say so
+  const seen = file ?? await levelFile(m, '').catch(e => { log(`[page] the game folder's own terrain cannot be looked at: ${e}`); return null; });
+  const why = seen && themeProblem(m, seen);
+  if (why) throw new Error(why);
   await writeSave('data/game.dat', game);
   await removeSave('data/stats.dat');                    // the last round's: this round writes its own
   if (land && fromRoom) roomFile = true;
-  if (land) await writeSave('data/land.dat', land);
-  else if (level) {
-    const land = await fileOf(level);
-    if (!(land[0] === 0x4c && land[1] === 0x4e && land[2] === 0x44 && land[3] === 0x1a)) throw new Error(tx('{0} is not a terrain file.', level));
-    await writeSave('data/land.dat', land);
-  } else await removeSave('data/land.dat');
+  if (file) await writeSave('data/land.dat', file); else await removeSave('data/land.dat');
   if (!(land && fromRoom)) roomFile = false;             // a room's terrain that was there is written over
   // the picture: the modules' settings (the save folder's files are read before the game folder's)
   const ascii = (t: string) => Uint8Array.from(t, ch => ch.charCodeAt(0));
@@ -212,7 +250,7 @@ export async function writeRound(game: Uint8Array, level: string, display: Displ
  *  `land`: the terrain file of one's own terrain the menu's level names (writeRound).
  *  Throws with a sentence for the player when it cannot. */
 export async function prepareMatch(m: Manifest, s: MenuState, log: (s: string) => void, wins: number[] = [], seed = crypto.getRandomValues(new Uint32Array(1))[0], land?: Uint8Array): Promise<void> {
-  await writeRound(await buildGame(m, s, wins, seed), s.level, s.display, log, land);
+  await writeRound(m, await buildGame(m, s, wins, seed), s.level, s.display, log, land);
   if (s.match.net) log(`[page] a network match: ${s.match.net.players.map((p, i) => `${p.name}${i === s.match.net!.me ? ' (this machine)' : ''}`).join(', ')}; the room "${s.match.net.players[0].address ?? ''}", seed ${seed}`);
   log(`[page] match written:${s.match.teams.map(t => `${t.name} (${t.control}${s.match.net && t.control === 'human' ? ` of player ${t.player ?? 0}` : ''}${t.speech ? `, voices ${t.speech}` : ''})`).join(' v ')}, ${s.match.wormsPerTeam} worms of ${s.match.energy}, turns of ${s.match.turnTime} s, terrain ${s.level || 'the game folder\'s own'}, rules ${s.rules || 'the game.dat\'s'}, weapons ${s.weapons || 'the game.dat\'s'}`);
 }

@@ -206,6 +206,7 @@ test('landFile: the head, the four pictures and the two names, laid out as the g
   assert.ok(p4.data.every(b => b === 0), 'the small picture is empty');
   assert.deepEqual([...file.subarray(p4.end)],
     [...Buffer.from('\x11data\\level\\FOREST\x10data\\water\\Green', 'latin1')]);
+  assert.deepEqual(land.landThemes(file), { level: 'data\\level\\FOREST', water: 'data\\water\\Green' }, 'read back as the page reads a terrain\'s themes');
 });
 
 /** the shape made ground in the columns x0..x1 from row y0 to row y1 (the terrain's last row when not given) */

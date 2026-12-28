@@ -22,7 +22,7 @@ import { renderRoster } from './roster';
 import { mountTerrain } from './terrain';
 import { mountSchemeInfo } from './schemeinfo';
 import { setNameCodePage, toStock, withMe, type Match } from './gamedat';
-import { buildGame, dataUrl, fetchManifest, fileOf, findFile, folderLanguage, gameLanguage, hasTemplate, levelsOf, prepareMatch, readRound, removeRoomFile, rulesTimes, schemesOf, themesOf, voiceFilesOf, voicesOf, watersOf, writeRound, type Manifest } from './prepare';
+import { buildGame, dataUrl, fetchManifest, fileOf, findFile, folderLanguage, gameLanguage, hasTemplate, levelFile, levelsOf, prepareMatch, readRound, removeRoomFile, rulesTimes, schemesOf, themeProblem, themesOf, voiceFilesOf, voicesOf, watersOf, writeRound, type Manifest } from './prepare';
 import { LAND_PREFIX, ROOM_LAND, keepMade, landProblem, landsForMenu, openLands, themeLoader, type StoredLand } from './lands';
 import { GEN, generate, PLACES_MIN } from './landgen';
 import { fileSum, NAME_MAX, ONLINE_MAX, packedBytes, unpackLand, type LandSource } from './landsrc';
@@ -522,6 +522,12 @@ async function hostStart() {
     const folder = await gameFolder(), st = menu.state(), players = online.players();
     // one's own terrain (or the room's held) goes to every page as its text, with the sum of the file it makes here
     const own = st.level.startsWith(LAND_PREFIX) || st.level === ROOM_LAND ? await landStart(st.level, folder) : null;
+    // a terrain of the game folder whose theme the folder lacks: no round is sent (every page's game would end
+    // while loading it)
+    if (!own) {
+      const file = await levelFile(folder, st.level), why = file && themeProblem(folder, file);
+      if (why) throw new Error(why);
+    }
     const s = session ?? newSession(st.match);
     const game = await buildGame(folder, { ...st, match: netMatch(st.match, players, online.gameRoom()) }, s.wins, crypto.getRandomValues(new Uint32Array(1))[0]);
     const round: Start = { game: toBase64(game), level: st.level, players: players.map(p => p.id), fastCpu: st.display.fastCpu, session: s };
@@ -583,9 +589,9 @@ async function startRound(start: Start) {
   log(`[page] a round of the room: this page is player ${me} of ${start.players.length}`);
   // a terrain that is none of one's own does not stay in the save folder once the round is over (afterGame)
   const fromRoom = land !== undefined && !keepMade(start.land!, null, stored);
-  await run(async () => {
+  await run(async folder => {
     setSession(structuredClone(start.session));
-    await writeRound(withMe(fromBase64(start.game), me), start.level, { ...menu.state().display, fastCpu: start.fastCpu }, log, land, fromRoom);
+    await writeRound(folder, withMe(fromBase64(start.game), me), start.level, { ...menu.state().display, fastCpu: start.fastCpu }, log, land, fromRoom);
   }, true);
 }
 /** the host has ended the room's match, or the room is left: no round is coming */

@@ -43,3 +43,43 @@ test('what is not a terrain file this page can show is refused with the reason',
   const wrong = fake(); wrong[0x18 + 16 + 4 + 13 + 6] = 9;               // the picture's width
   assert.throws(() => l.parseLand(wrong), /size/);
 });
+
+/** a terrain file whose end is as the game's: four pictures (here empty ones), then these bytes */
+function withEnd(end, { places = [[1, 2]] } = {}) {
+  const u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
+  const img = n => [0x49, 0x4d, 0x47, 0x1a, ...u32(8 + n), ...new Array(n).fill(0)];
+  return new Uint8Array([0x4c, 0x4e, 0x44, 0x1a, ...u32(0), ...u32(4), ...u32(2), ...u32(0), ...u32(places.length),
+    ...places.flatMap(([x, y]) => [...u32(x), ...u32(y)]), ...u32(7), ...img(5), ...img(0), ...img(3), ...img(9), ...end]);
+}
+const named = (...names) => names.flatMap(n => [n.length, ...Buffer.from(n, 'latin1')]);
+
+test('a terrain file names its two themes at its end, as the file writes them', () => {
+  assert.deepEqual(l.landThemes(withEnd(named('data\\Import\\OW\\Tmap04', 'data\\water\\Purple'))),
+    { level: 'data\\Import\\OW\\Tmap04', water: 'data\\water\\Purple' });
+  assert.deepEqual(l.landThemes(withEnd(named('c:\\nw2\\data\\level\\FOREST', '.\\data\\water\\Blue'), { places: [] })),
+    { level: 'c:\\nw2\\data\\level\\FOREST', water: '.\\data\\water\\Blue' });
+});
+
+test('the themes of a terrain whose later pictures have no mark (W2-Plus\'s imported ones) are read too', () => {
+  // as Levels/Import's files are: after the first picture nothing starts with "IMG", then the two names
+  const file = withEnd([...new Array(300).fill(0), ...named('data\\Import\\OW\\Tmap04', 'data\\water\\Purple')]);
+  file.set([0, 0, 0, 0], 0x18 + 8 + 4 + 13);                                          // the second picture's mark is gone
+  assert.deepEqual(l.landThemes(file), { level: 'data\\Import\\OW\\Tmap04', water: 'data\\water\\Purple' });
+});
+
+test('an end that reads as two names in two ways names no themes', () => {
+  // the space of the second name is also the length of what follows it, and the first name's space of what
+  // lies between the two
+  const end = named('data\\level\\ ' + 'y'.repeat(29), 'xx ' + 'z'.repeat(32));
+  assert.equal(l.landThemes(withEnd(end)), null);
+});
+
+test('a file whose end is not two names gives no themes, and nothing is read from beyond it', () => {
+  assert.equal(l.landThemes(new Uint8Array(64)), null);                              // not a terrain file
+  assert.equal(l.landThemes(fake()), null);                                          // its second picture is cut short
+  assert.equal(l.landThemes(withEnd([])), null);                                     // no names at all
+  assert.equal(l.landThemes(withEnd(named('data\\level\\FOREST'))), null);           // one name only
+  assert.equal(l.landThemes(withEnd([...named('data\\level\\FOREST'), 40, 0x61, 0x62])), null);   // the second cut short
+  assert.equal(l.landThemes(withEnd(named('data\\level\\FOREST', ''))), null);       // an empty name
+  assert.equal(l.landThemes(withEnd(named('data\\level\\\x01', 'data\\water\\Blue'))), null);     // not a name
+});

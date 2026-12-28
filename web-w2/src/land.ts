@@ -10,7 +10,8 @@
 //     1  the terrain as it is drawn: 8 bits, colour 0 = nothing there, colour i = the palette's entry i-1
 //     2, 3  one bit per pixel: where the ground is
 //     4  a small picture of 2, 240 x 87
-//   then the names of its themes (c:\nw2\data\level\..., ...\water\...)
+//   then, the file's last bytes, the names of its two themes, a length byte before each (landThemes)
+//   W2-Plus's imported terrains (Levels\Import) have no "IMG" after picture 1: only the first is walked here
 // No picture in the game's own files is packed; one that is (a flag other than 0x80) is refused.
 
 export interface Land {
@@ -48,6 +49,35 @@ export function parseLand(file: Uint8Array): Land {
   o += 4;
   if (o + width * height > file.length || o + width * height > end) throw new Error('the terrain file is cut short');
   return { width, height, cavern, pixels: file.subarray(o, o + width * height), palette };
+}
+
+/** The two themes a terrain file names, as it writes them (e.g. "c:\nw2\data\level\FOREST",
+ *  "data\Import\OW\Tmap04", ".\data\water\Blue"): the folders the game opens its Level.dir and Water.dir in.
+ *  They are the file's last bytes: a length byte and the level theme's name, a length byte and the water's.
+ *  Read from the end, because the pictures before them cannot be walked in every file (W2-Plus's imported
+ *  terrains have no "IMG" after the first).  null when the end is not two such names, or reads as two in more
+ *  than one way: then nothing is known. */
+export function landThemes(file: Uint8Array): { level: string; water: string } | null {
+  if (file.length < 0x20 || !isMark(file, 0, 'LND')) return null;
+  /** the name between a length byte at 'at' and 'end', when that byte says it ends there */
+  const name = (at: number, end: number): string | null => {
+    if (at < 0x18 || !file[at] || at + 1 + file[at] !== end) return null;
+    let s = '';
+    for (let o = at + 1; o < end; o++) { const ch = file[o]; if (ch < 0x20 || ch === 0x7f) return null; s += String.fromCharCode(ch); }
+    return s;
+  };
+  let found: { level: string; water: string } | null = null;
+  for (let a = file.length - 2; a >= file.length - 256; a--) {
+    const water = name(a, file.length);
+    if (water === null) continue;
+    for (let b = a - 2; b >= a - 256; b--) {
+      const level = name(b, a);
+      if (level === null) continue;
+      if (found) return null;
+      found = { level, water };
+    }
+  }
+  return found;
 }
 
 /** the picture as RGBA, see-through where there is no ground */

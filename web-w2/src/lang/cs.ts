@@ -376,6 +376,7 @@ export const cs: Table = {
   'Your game folder has no rules or no weapons to play with (Options/*.opt, Weapons/*.wep), and no Data/game.dat to take them from.':
     'Ve složce hry nejsou pravidla nebo zbraně, se kterými by šlo hrát (Options/*.opt, Weapons/*.wep), ani Data/game.dat, odkud by se daly vzít.',
   '{0} is not a terrain file.': '{0} není soubor terénu.',
+  'This terrain cannot be played here: the game folder has no {0}.': 'Tento terén tu nejde hrát: ve složce hry chybí {0}.',
   'The server did not list the game folder ({0}).': 'Server neposlal seznam složky hry ({0}).',
 
   // ---- gamedat.ts: why a match cannot be played

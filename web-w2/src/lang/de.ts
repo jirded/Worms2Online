@@ -373,6 +373,7 @@ export const de: Table = {
   'Your game folder has no rules or no weapons to play with (Options/*.opt, Weapons/*.wep), and no Data/game.dat to take them from.':
     'Im Spielordner gibt es keine Regeln oder keine Waffen, mit denen sich spielen ließe (Options/*.opt, Weapons/*.wep), und keine Data/game.dat, aus der man sie nehmen könnte.',
   '{0} is not a terrain file.': '{0} ist keine Geländedatei.',
+  'This terrain cannot be played here: the game folder has no {0}.': 'Dieses Gelände kann hier nicht gespielt werden: Im Spielordner fehlt {0}.',
   'The server did not list the game folder ({0}).': 'Der Server hat den Spielordner nicht aufgelistet ({0}).',
 
   // ---- gamedat.ts: why a match cannot be played
