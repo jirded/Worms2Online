@@ -27,15 +27,25 @@ test('fileKind: a scheme\'s file, nothing else', () => {
   assert.equal(fileKind(undefined), 'other');
 });
 test('startData: the match in numbers, no name in it', () => {
-  const d = startData(state({ level: 'my:TAJNE-teren' }), { mode: 'local', round: 2, players: 1, host: false, loadSeconds: 1.26, lang: 'cs' });
+  const d = startData(state({ level: 'my:TAJNE-teren' }), { mode: 'local', round: 2, players: 1, host: false, loadSeconds: 1.26, lang: 'cs', touch: false, size: '1280x720' });
   assert.deepEqual(d, { mode: 'local', round: 2, humans: 1, cpus: 2, cpuLevels: 'easy+hard', teams: 3, worms: 4, energy: 100, turnTime: 45, roundTime: 900,
-    roundsToWin: 2, terrain: 'own', rules: 'Pro', weapons: 'All', music: 'yes', picture: '1280x720', fullscreen: 'yes', smooth: 'no', blood: 'no', fastCpu: 'yes', loadSeconds: 1.3, lang: 'cs' });
+    roundsToWin: 2, terrain: 'own', rules: 'Pro', weapons: 'All', music: 'yes', picture: '1280x720', fullscreen: 'yes', smooth: 'no', blood: 'no', fastCpu: 'yes',
+    touch: 'no', size: '1280x720', loadSeconds: 1.3, lang: 'cs' });
   assert.ok(!JSON.stringify(d).includes('TAJNE'));
 });
 test('startData: an online game says whose page this is', () => {
-  const d = startData(state(), { mode: 'online', round: 1, players: 2, host: true, loadSeconds: 0, lang: 'en' });
+  const d = startData(state(), { mode: 'online', round: 1, players: 2, host: true, loadSeconds: 0, lang: 'en', touch: false, size: 'original' });
   assert.equal(d.players, 2);
   assert.equal(d.host, 'yes');
+});
+test('startData: whether it is played by touch, and the picture\'s size', () => {
+  const info = { mode: 'local', round: 1, players: 1, host: false, loadSeconds: 0, lang: 'en' };
+  const phone = startData(state(), { ...info, touch: true, size: '1040x480' });
+  assert.equal(phone.touch, 'yes');
+  assert.equal(phone.size, '1040x480');
+  const desk = startData(state(), { ...info, touch: false, size: 'original' });
+  assert.equal(desk.touch, 'no');
+  assert.equal(desk.size, 'original');
 });
 const worms = (kills, damageDone) => ({ worms: [], alive: 1, kills, damageDone });
 const stats = { reason: 3, seconds: 321, teams: [worms(3, 250), worms(1, 90), worms(0, 10)], winner: 0, teamsAlive: 1 };

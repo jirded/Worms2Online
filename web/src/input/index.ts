@@ -18,7 +18,16 @@
 //        take clicks); two are a middle-button drag (the garage turns the
 //        car); other fingers are left alone.  Where the first finger lands
 //        is marked (IKF_TOUCH): the C side makes the cursor arrive with a
-//        move the menus see, also on the spot it already is.
+//        move the menus see, also on the spot it already is.  With fingers:
+//        'none' the element leaves fingers alone: the page has touch controls
+//        of its own and moves the mouse itself.
+// Page:  mouseBy, mouseButton and wheel are the page's own mouse.  Its travel is
+//        kept apart from the pointer's place and added to every position sent, so
+//        a real mouse goes on from where it is and neither undoes the other's
+//        moves; likewise a real mouse that only moves lets go of no button the page
+//        holds (its buttons are compared with what it had pressed itself).
+// View:  what a page cannot see of Worms 2 in the picture (runtime/w2/w2_touch.c):
+//        its menu, the weapon panel's cursor, the cursor it aims with.
 // Text:  the game's text entry while it is up (a seqlock the game writes at
 //        each Present), and characters typed with no key (a phone's
 //        keyboard, app/textentry.ts) as WM_CHAR.
@@ -44,7 +53,8 @@ import {
   IEV_PHOTO, IEV_RELEASE_ALL, IEV_TEXT, IEV_WHEEL, IKF_ALT, IKF_CTRL, IKF_DEAD, IKF_REPEAT, IKF_SHIFT, IKF_SYNTH, IKF_TOUCH, IM_ATTACHED,
   IM_EV_DROP, IM_EV_R, IM_EV_W, IM_EVENTS, IM_GAME_INACTIVE, IM_HDR_WORDS, IM_KEYS_HELD, IM_MAGIC, IM_MOUSE_X,
   IM_MOUSE_Y, IM_NAMES_GEN, IM_OFF_EV, IM_OFF_NAMES, IM_OFF_SYN, IM_QUIT_REQ, IM_SYN_R, IM_SYN_W, IM_TEXT,
-  IM_TEXT_KIND, IM_TEXT_LEN, IM_TEXT_MAX, IM_TEXT_SEQ, IM_MENU_SCALE, IM_VERSION, IM_VIEW_ROLL, INPUT_EV_N, INPUT_MAGIC, INPUT_NAME_LEN,
+  IM_TEXT_KIND, IM_TEXT_LEN, IM_TEXT_MAX, IM_TEXT_SEQ, IM_MENU_SCALE, IM_VERSION, IM_VIEW_AIM_X, IM_VIEW_AIM_Y,
+  IM_VIEW_AIMING, IM_VIEW_FRAME, IM_VIEW_H, IM_VIEW_MENU, IM_VIEW_PANEL_X, IM_VIEW_PANEL_Y, IM_VIEW_ROLL, IM_VIEW_W, INPUT_EV_N, INPUT_MAGIC, INPUT_NAME_LEN,
   INPUT_SYN_N, INPUT_TEXT_BYTES, INPUT_VERSION, IREASON_ELEMENT, IREASON_FULLSCREEN, IREASON_META, IREASON_PAGE,
   IREASON_PAGEHIDE, IREASON_SCRIPT, IREASON_VISIBILITY, IREASON_WINDOW,
 } from './proto';
@@ -57,6 +67,9 @@ export interface InputOptions {
   /** take the pointer (pointer lock) at a press on the element: for a game that draws a cursor of its own and
    *  moves it by the mouse's travel (Worms 2), which must not stop at the picture's edge (default false) */
   pointerLock?: boolean;
+  /** what fingers on the element do: 'mouse' (default), one is the mouse and two a middle-button drag; 'none',
+   *  nothing: the page listens to them itself and moves the mouse with mouseBy, mouseButton and wheel */
+  fingers?: 'mouse' | 'none';
   /** never tell the game its window is inactive (default false).  For a network game (Worms 2): a game told so
    *  shows no more frames but keeps its network going in a loop that never sleeps, and the other players wait
    *  for a machine whose player only looked at another window.  The keys held are still let go. */
@@ -86,6 +99,24 @@ export interface InputCounters { [k: string]: number; 'input events': number; 'k
 /** the game's text entry (runtime/web/input_web.c): the most characters it takes, its kind (which characters
  *  besides letters and digits), its text now */
 export interface TextEntry { max: number; kind: number; text: string }
+/** Worms 2's view, as of the last frame (runtime/w2/w2_touch.c).  The view is the part of the world shown, not the
+ *  picture: W2-Plus's zoom makes it smaller or larger.  The game's panels and its other furniture on the screen are
+ *  not zoomed */
+export interface GameView {
+  /** the runtime's frame number */
+  frame: number;
+  /** the game's menu (Escape) is open */
+  menu: boolean;
+  /** the view's size, world pixels */
+  w: number; h: number;
+  /** the weapon panel's cursor, from the panel's top left corner, in the picture's own pixels (it stays when the
+   *  panel closes) */
+  panelX: number; panelY: number;
+  /** the game aims with a cursor now (a teleport, an air strike), and where that cursor is, in the view's
+   *  pixels: a picture's pixel * w / the picture's width.  Right after such a weapon is picked it is still false,
+   *  until the mouse has travelled once */
+  aiming: boolean; aimX: number; aimY: number;
+}
 export interface InputHandle {
   /** WM_CLOSE to the game.  Before the game's mailbox exists (the first ~0.2 s
    *  after the start) the request waits and is sent when it registers.  false:
@@ -114,6 +145,19 @@ export interface InputHandle {
   /** a key the page presses or lets go for the player (the touch controls), by KeyboardEvent.code; Enter and Escape
    *  also type their characters, as a keyboard's do */
   key(code: string, down: boolean): void;
+  /** moves the mouse by so many of the game's pixels, whether the pointer is locked or not: the picture's in a
+   *  panel, the view's in play (they differ while the game is zoomed: GameView).  The C side keeps the cursor inside
+   *  the picture until the game has put it back in the middle, so the travel sent before the game next reads the
+   *  mouse counts for about half a picture at most, all of it together.  Two commands that must each count in full (a
+   *  pin to a panel's corner, then an exact travel; a travel, then a click) need at least one frame of view()
+   *  between them; the first new frame may have read the mouse before the command came, so the second is the safe one */
+  mouseBy(dx: number, dy: number): void;
+  /** presses or lets go a mouse button for the player: 0 left, 1 right, 2 middle */
+  mouseButton(button: 0 | 1 | 2, down: boolean): void;
+  /** turns the wheel by so many notches, + = away from the player */
+  wheel(notches: number): void;
+  /** what the game shows now; null before it has shown its view and after detach() */
+  view(): GameView | null;
   /** the touch controls' virtual controller, merged with a real one (null: none) */
   touchPad(t: TouchPad | null): void;
   /** the touch controls' level horizon: the phone's tilt the game's 3D view turns against, radians, + = clockwise */
@@ -154,6 +198,7 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
   const mac = opts.mac ?? detectMac();
   const kbTarget = opts.keyboardTarget ?? window;
   const pass = new Set(opts.passThrough ?? ['F11', 'F12']);
+  const useFingers = (opts.fingers ?? 'mouse') === 'mouse';
   let h: Int32Array | null = null, u8: Uint8Array | null = null, i32: Int32Array | null = null, base = 0;
   let layout: Map<string, string> | null = null;
   let active: boolean | null = null;
@@ -167,6 +212,7 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
   // quit requests made before the mailbox registered: sent once it does
   let quitPending = 0;
   const dropped = { n: 0 };
+  let sent: [number, number] | null = null;   // the last mouse position the game was given: the next is travel from it
   // the game's text entry: the last consistent copy (kept while the game is writing it)
   let textNow: TextEntry | null = null;
   const win1252 = new TextDecoder('windows-1252');
@@ -184,6 +230,7 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
     i32[(o + 8) >> 2] = a | 0; i32[(o + 12) >> 2] = b | 0;
     Atomics.store(h, IM_EV_W, (w + 1) | 0);       // publishes the record (a sequentially consistent store)
     Atomics.notify(h, IM_EV_W, 1);
+    if (type === IEV_MOUSE_MOVE) sent = [a, b];
   }
   const setActive = (on: boolean, reason: number) => {
     if (opts.keepActive) { if (!on) push(IEV_RELEASE_ALL, 0, 0, 0, [], 0, reason); return; }
@@ -240,16 +287,23 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
   // ---- mouse -------------------------------------------------------------------
   let buttons = 0, wheelAcc = 0;
   let lockX = 0, lockY = 0;         // the pointer's place while it is locked: where it was, plus every move since
+  let byX = 0, byY = 0;             // the page's own travel (mouseBy), on top of the pointer's place
+  const place = (): [number, number] => [Math.round((lockX + byX) * 65536), Math.round((lockY + byY) * 65536)];
   function pos(e: MouseEvent): [number, number] {
     const rc = element.getBoundingClientRect();
     const v = opts.viewRect?.() ?? { x: 0, y: 0, w: rc.width, h: rc.height };
     if (document.pointerLockElement === element) {
       lockX += e.movementX / Math.max(1, v.w); lockY += e.movementY / Math.max(1, v.h);
-      return [Math.round(lockX * 65536), Math.round(lockY * 65536)];
+      return place();
     }
-    const x = (e.clientX - rc.left - v.x) / Math.max(1, v.w), y = (e.clientY - rc.top - v.y) / Math.max(1, v.h);
-    lockX = x; lockY = y;
-    return [Math.round(x * 65536), Math.round(y * 65536)];
+    lockX = (e.clientX - rc.left - v.x) / Math.max(1, v.w); lockY = (e.clientY - rc.top - v.y) / Math.max(1, v.h);
+    return place();
+  }
+  /** the picture's size in the game's pixels: a canvas has it, any other element shows it one to one */
+  function pictureSize(): [number, number] {
+    if (element instanceof HTMLCanvasElement) return [Math.max(1, element.width), Math.max(1, element.height)];
+    const v = opts.viewRect?.() ?? { w: element.clientWidth, h: element.clientHeight };
+    return [Math.max(1, v.w), Math.max(1, v.h)];
   }
   function syncButtons(e: PointerEvent | MouseEvent) {
     // DOM buttons mask: 1 left, 2 right, 4 middle, 8 back, 16 forward = DirectInput's 0, 1, 2, 3, 4
@@ -262,14 +316,14 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
   }
   function onPointerMove(e: PointerEvent) {
     if (detached) return;
-    if (e.pointerType === 'touch') { onFingerMove(e); return; }
+    if (e.pointerType === 'touch') { if (useFingers) onFingerMove(e); return; }
     const [x, y] = pos(e);
     push(IEV_MOUSE_MOVE, 0, 0, flagsOf(e), [], x, y);
     if ((e.buttons & 31) !== buttons) syncButtons(e);
   }
   function onPointerDown(e: PointerEvent) {
     if (detached) return;
-    if (e.pointerType === 'touch') { onFingerDown(e); return; }
+    if (e.pointerType === 'touch') { if (useFingers) onFingerDown(e); return; }
     try { element.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
     if (opts.pointerLock && document.pointerLockElement !== element) {
       try { void (element.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => { /* refused: the pointer stays free */ }); }
@@ -283,7 +337,7 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
   }
   function onPointerUp(e: PointerEvent) {
     if (detached) return;
-    if (e.pointerType === 'touch') { onFingerUp(e); return; }
+    if (e.pointerType === 'touch') { if (useFingers) onFingerUp(e); return; }
     syncButtons(e);                                        // a release is delivered even outside the image
     try { element.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
   }
@@ -464,6 +518,31 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
     key(code, down) {
       const k = CODES[code];
       if (k && !detached) push(down ? IEV_KEY_DOWN : IEV_KEY_UP, k.dik, k.vk, 0, down ? PAGE_KEY_CHARS[code] ?? [] : []);
+    },
+    mouseBy(dx, dy) {
+      if (!h || detached) return;
+      if (!sent) push(IEV_MOUSE_MOVE, 0, 0, 0, [], ...place());   // the first position is no travel to the game
+      if (!sent) return;                                          // the ring is full
+      const [w, ht] = pictureSize();
+      byX += dx / w; byY += dy / ht;
+      // The game takes whole pixels and keeps the rest for later; a position is in 1/65536 of the picture, so a
+      // travel of 1 rounded down would be 0.996 of a pixel: none.  So it is rounded the way the mouse moves.
+      const to = (at: number, d: number, was: number) => (d > 0 ? Math.ceil(at * 65536) : d < 0 ? Math.floor(at * 65536) : was);
+      push(IEV_MOUSE_MOVE, 0, 0, 0, [], to(lockX + byX, dx, sent[0]), to(lockY + byY, dy, sent[1]));
+    },
+    mouseButton(button, down) { if (!detached) push(down ? IEV_MOUSE_DOWN : IEV_MOUSE_UP, 0, 0, 0, [], button); },
+    wheel(notches) {
+      const dz = Math.round(notches * 120);
+      if (dz && !detached) push(IEV_WHEEL, 0, 0, 0, [], dz);
+    },
+    view() {
+      if (!h) return null;
+      // the frame first (the game writes it last): a new frame never comes with older values
+      const m = h, at = (i: number) => Atomics.load(m, i), frame = at(IM_VIEW_FRAME) >>> 0, w = at(IM_VIEW_W);
+      if (!w) return null;
+      return { frame, menu: at(IM_VIEW_MENU) === 1, w, h: at(IM_VIEW_H),
+        panelX: at(IM_VIEW_PANEL_X), panelY: at(IM_VIEW_PANEL_Y),
+        aiming: at(IM_VIEW_AIMING) === 1, aimX: at(IM_VIEW_AIM_X), aimY: at(IM_VIEW_AIM_Y) };
     },
     touchPad(t) { pads?.setTouch(t); },
     viewRoll(rad) { if (h && !detached) { f32[0] = rad; Atomics.store(h, IM_VIEW_ROLL, f32Bits[0]); } },

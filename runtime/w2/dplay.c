@@ -55,6 +55,7 @@ static int g_if_lobby, g_if_dp1, g_if_dp3;
 static uint32_t g_lobby, g_dp1, g_dp3;
 static char g_room[64];
 static int g_open, g_log = -1;
+static int g_host;                                    /* this machine made the session, or the relay has made it the host */
 static uint32_t g_me;                       /* our player's DPID, 0 before CreatePlayer */
 static Player g_pl[32]; static int g_npl;
 static Msg *g_head, *g_tail;
@@ -81,6 +82,19 @@ static const char *hex(const uint8_t *d, uint32_t n){
 }
 static const char *gstr(uint32_t p){ return p ? (const char *)(g_mem + p) : ""; }
 static uint32_t rd32(const uint8_t *p){ return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+/* The game's numbered messages that came NEW (not one sent again), counted for win32.c's clock (ddraw.c
+ * vclock_supply): the game sends a player its next message only when the last one is acknowledged, so how fast
+ * new ones come says whether the sender has more waiting than it makes. */
+static uint32_t g_news;
+static struct { uint32_t id, no; } g_last[8];
+static void count_new(uint32_t from, const uint8_t *d, uint32_t n){
+    if (n <= 4u) return;                                /* 4 bytes alone acknowledge */
+    uint32_t no = rd32(d); int k = -1;
+    for (int i = 0; i < 8; i++){ if (g_last[i].id == from){ k = i; break; } if (k < 0 && !g_last[i].id) k = i; }
+    if (k < 0) k = (int)(from & 7u);
+    if (g_last[k].id == from && g_last[k].no == no) return;
+    g_last[k].id = from; g_last[k].no = no; g_news++;
+}
 static void wr32(uint8_t *p, uint32_t v){ p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
 
 static Msg *enqueue(uint32_t from, uint32_t to, const uint8_t *d, uint32_t n){
@@ -133,9 +147,9 @@ static void pump(void){
         case 'R': if (n >= 6){ f[n < (int)sizeof f ? n : n - 1] = 0; player_add(rd32(f + 1), (const char *)f + 5);
                       fprintf(stderr, "[dplay] player %u \"%s\"\n", rd32(f + 1), (const char *)f + 5); } break;
         case 'L': if (n >= 5) player_gone(rd32(f + 1)); break;
-        case 'D': if (n >= 9){ enqueue(rd32(f + 1), rd32(f + 5), f + 9, (uint32_t)n - 9u); g_got++; g_got_bytes += (uint64_t)n - 9u;
+        case 'D': if (n >= 9){ enqueue(rd32(f + 1), rd32(f + 5), f + 9, (uint32_t)n - 9u); count_new(rd32(f + 1), f + 9, (uint32_t)n - 9u); g_got++; g_got_bytes += (uint64_t)n - 9u;
                       if (dplog()) fprintf(stderr, "[dplay] <- %u to %u: %d bytes: %s\n", rd32(f + 1), rd32(f + 5), n - 9, hex(f + 9, (uint32_t)n - 9u)); } break;
-        case 'H': { uint8_t b[4]; wr32(b, DPSYS_HOST); enqueue(0, g_me, b, 4); fprintf(stderr, "[dplay] this machine is the host now\n"); } break;
+        case 'H': { uint8_t b[4]; wr32(b, DPSYS_HOST); enqueue(0, g_me, b, 4); g_host = 1; fprintf(stderr, "[dplay] this machine is the host now\n"); } break;
         default: fprintf(stderr, "[dplay] a frame of unknown kind 0x%02x (%d bytes)\n", f[0], n);
         }
     }
@@ -288,7 +302,7 @@ static uint32_t dp3_call(CPU *c, int m, const uint32_t *a, int *impl){
             fprintf(stderr, "[dplay] Open: no relay for the room \"%s\"\n", g_room);
             return DPERR_NOCONNECTION;
         }
-        g_open = 1;
+        g_open = 1; g_host = (a[2] & 2u) != 0; memset(g_last, 0, sizeof g_last);
         fprintf(stderr, "[dplay] Open: %s the room \"%s\" as member %u (session \"%s\")\n", (a[2] & 2u) ? "made" : "joined", g_room, w2net_id(),
                 a[1] ? gstr(MR32(a[1] + 0x30)) : "");
         return DP_OK;
@@ -355,6 +369,8 @@ uint32_t w2_dplay_create(uint32_t pp){            /* DirectPlayCreate(provider, 
     return DP_OK;
 }
 int w2_dplay_open(void){ return g_open; }             /* a network game is on (ddraw.c: the clock in a stall) */
+int w2_dplay_joined(void){ return g_open && !g_host; }  /* ... and another machine hosts it (ddraw.c: the clock after a stall) */
+uint32_t w2_dplay_news(void){ return g_news; }        /* new numbered messages so far (ddraw.c: the same) */
 void w2_dplay_report(void){
     if (!g_sent && !g_got) return;
     fprintf(stderr, "=== DirectPlay ===\n  sent %llu messages (%llu bytes), received %llu (%llu bytes)\n",

@@ -30,12 +30,52 @@ export interface Music {
   detach(): void;
 }
 
-export async function attachMusic(proc: GameProcess, tracks: Map<number, string>, o: { context: AudioContext; volume: number; log(s: string): void }): Promise<Music> {
+/** The element the music will play through, made inside the click on Play.  Safari lets an element sound only when
+ *  something was played on it inside a gesture, and the game asks for its first track half a minute after the
+ *  click: so nothing is played on it here, muted, and stopped at once.  Made outside a gesture it is an element like
+ *  any other: the refusal is no error, and the browser decides when a track comes. */
+export function unlockedMusic(): HTMLAudioElement {
+  const el = new Audio();
+  el.preload = 'auto';
+  unlock(el);
+  return el;
+}
+function unlock(el: HTMLAudioElement) {
+  el.muted = true;
+  el.play().catch(() => { /* stopped at once, or refused */ });
+  el.pause();
+  el.muted = false;
+}
+
+/** An element unlocked before its round starts.  A round in a room starts with a message of the lobby, not in a tap, and on
+ *  iOS only a gesture unlocks an element: so it is made in a tap before (Ready, or the host's Play).  It serves one round:
+ *  a track's sound goes through the round's own AudioContext, and an element can never be moved to another one.  A guest
+ *  taps nothing between two rounds, so the next one's is made at a touch during the game (main.ts).  One at most. */
+let kept: HTMLAudioElement | null = null;
+/** At a tap or a touch before a round.  Not every touch is a gesture to the browser (the end of a drag may be none), and the
+ *  element does not tell: Safari does not refuse a muted play, it only leaves the element locked.  So the browser is
+ *  asked, and without a gesture nothing is made: the next touch may be one.  A browser that cannot say: taken for one.
+ *  Its word holds for some seconds after a tap, so the end of a drag may pass for a gesture and leave the element locked:
+ *  each later touch unlocks the one kept again (once unlocked it stays so).  The one a round plays is not kept any more. */
+export function keepMusic() {
+  if (navigator.userActivation?.isActive === false) return;
+  if (kept) unlock(kept); else kept = unlockedMusic();
+}
+/** no round is to come: the element kept (stopped, and attached to nothing) goes */
+export function dropMusic() { kept = null; }
+/** the element for a round that starts now: the one kept, or one made here */
+export function takeMusic(): HTMLAudioElement {
+  const el = kept ?? unlockedMusic();
+  kept = null;
+  return el;
+}
+
+/** `element`: takeMusic's */
+export async function attachMusic(proc: GameProcess, tracks: Map<number, string>, o: { element: HTMLAudioElement; context: AudioContext; volume: number; log(s: string): void }): Promise<Music> {
   const { ptr } = await proc.registered(HOST_KIND_MUSIC);
   const w = new Uint32Array(proc.memory.buffer as unknown as ArrayBuffer, ptr, W_LEN + TRACKS);
   if (w[0] !== MAGIC) throw new Error('the game\'s music block is not what this page knows');
-  const el = new Audio();
-  el.preload = 'auto';
+  const el = o.element;
   // through the page's AudioContext (made in the Play click, so it may sound) and a gain of its own
   const gain = o.context.createGain();
   gain.gain.value = o.volume;

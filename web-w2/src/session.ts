@@ -25,8 +25,13 @@ export interface Outcome {
   text: string;
 }
 
-/** counts a round that has ended: `r` is what the game wrote, null when it wrote nothing (it was stopped) */
-export function afterRound(s: Session, r: RoundStats | null): Outcome {
+/** what a player reads whom the relay took out of the match */
+export const awayText = () => tx('You were away for more than 20 seconds and dropped out of the match.');
+
+/** counts a round that has ended: `r` is what the game wrote, null when it wrote nothing (it was stopped);
+ *  `dropped`: the relay took this player out of the match, and what the game played on without the others is no result */
+export function afterRound(s: Session, r: RoundStats | null, dropped = false): Outcome {
+  if (dropped) return { kind: 'abandoned', winner: null, text: awayText() };
   if (!r) return { kind: 'abandoned', winner: null, text: tx('The round was stopped before it ended.') };
   if (r.teamsAlive > 1) return { kind: 'abandoned', winner: null, text: tx('The round was not played out.') };
   if (r.winner === null || r.winner >= s.wins.length) {

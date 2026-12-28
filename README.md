@@ -56,13 +56,27 @@ menu of its own and writes the files the game reads.
 - The game's intro and short films (the `.mp4` files of GOG's install), to watch one by one or all in a row.
   The original front end played them; the page does, when the game folder has them.
 
+**Phones and tablets**
+
+- On a device with a touch screen the game plays with buttons over the full-screen picture, the device held
+  sideways: a cross to walk and aim, **FIRE**, jump and backflip, **Weapons**, **Next worm**, the fuse (1 to 5)
+  and the game's menu. A finger dragged over the picture moves the view, two fingers zoom, a tap is the mouse's
+  click (aiming, placing). The weapons panel and the Escape menu are shown enlarged while they are open.
+- The page's own views (the match's settings, rooms, the terrain editor, movies) fit a phone's width.
+- In an online match a player whose page is silent for more than 20 seconds (the phone asleep, the browser put
+  away for long) drops out, so the others are not left waiting; a shorter absence plays on, and a player whose
+  game stood still for a moment catches up with the others.
+- **Touch controls** among the picture's settings chooses them: automatically, always or never.
+
 **Not there yet:** new random terrain; objects and girders on one's own terrain; accounts and moderation.
 
 **How far it is checked:** mostly in a headless Chrome, and mostly for the first minute of a match. A match
 against the computer plays from the menu to the winner. Online play is checked between two browsers on one
 machine for the start of a match: not yet with three or more players, between distant machines, or to a match's
 end. The terrain editor is checked in a headless Chrome, and play on one's own terrain in a room of two pages on
-one machine, and with a third page joining after the terrain's author had left.
+one machine, and with a third page joining after the terrain's author had left. Play by touch is checked in
+Chrome of an Android emulator and in Safari of a virtual iPhone (there slowly, and without full screen, which
+Safari does not give a page on an iPhone): not on a real phone or tablet.
 
 ## What you need
 
@@ -72,7 +86,8 @@ one machine, and with a third page joining after the terrain's author had left.
 - **To build:** Linux or WSL 2 on Windows, Python 3, Node.js 20 or newer, and
   [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) 34 for x86_64 Linux unpacked into `deps/`.
   The optional native headless build also needs clang.
-- **To play:** a current Google Chrome on a computer.
+- **To play:** a current Google Chrome on a computer; or a phone or tablet with a current Chrome (Android) or
+  Safari (see "How far it is checked").
 
 ## Build
 
@@ -108,6 +123,8 @@ Open **http://localhost:8095/** in Chrome and choose **Local game**, **Online ga
   and of a room you make. **Save to a file** keeps a copy, **Load from a file** brings it back.
 - **In the game:** click the picture to give the game the mouse. **Esc** is the game's own menu (and frees the
   mouse); **Home** opens the page's bar (full screen, frame rate, quit).
+- **On a phone or tablet:** hold it sideways; the buttons fade while you do not touch them. The button with three
+  lines opens the page's sheet (the game's menu, full screen, quit).
 
 Started like this, the server is for your own machine: other people can reach its rooms only if they can reach
 the server, and their browsers need a secure (HTTPS) page. For a server others can use see

@@ -8,8 +8,8 @@
  *                  pad state under a seqlock, the key names of the current layout
  *   wasm -> page   a ring of synthetic input requests (the autotest ns*
  *                  commands, which the page turns into DOM events so they take
- *                  the same path as real input), a few status words, and the
- *                  game's text entry under a seqlock
+ *                  the same path as real input), a few status words, the
+ *                  game's text entry under a seqlock, and Worms 2's view
  * The header is an array of 32-bit words mirrored by index in
  * web/src/input/proto.ts; web/tools/check-proto.mjs compares the two files. */
 #ifndef NFSU2_INPUT_PROTO_H
@@ -18,7 +18,7 @@
 #include <stddef.h>
 
 #define INPUT_MAGIC    0x4E494E50u  /* 'NINP' */
-#define INPUT_VERSION  1u
+#define INPUT_VERSION  2u           /* 2: a longer header (the view), everything after it moved */
 #define INPUT_EV_N     1024u        /* power of two */
 #define INPUT_SYN_N    256u         /* power of two */
 #define INPUT_NAME_LEN 16u          /* bytes per key name (cp1252, NUL-terminated) */
@@ -67,7 +67,21 @@ enum {
                              own; 0 = not set; negative: the arrows' alone, the bar at the game's own), the Controls
                              sheet's Menu button size (runtime/menusize.c) */
     IM_TEXT = 40,        /* wasm: 40..63, its text (cp1252, NUL-padded, the first INPUT_TEXT_BYTES) */
-    IM_HDR_WORDS = 64
+    /* wasm: Worms 2's view, once a frame (runtime/w2/w2_touch.c, input_publish_view); all but the frame are 0
+       while the game has none */
+    IM_VIEW_FRAME = 64,   /* the runtime's frame number */
+    IM_VIEW_MENU = 65,    /* 1 while the game's menu (Escape) is open */
+    IM_VIEW_W = 66,       /* the view's size: the part of the world shown, in world pixels; the zoom makes it
+                             smaller or larger than the picture */
+    IM_VIEW_H = 67,
+    IM_VIEW_PANEL_X = 68, /* the weapon panel's cursor, from the panel's top left corner, in the picture's own
+                             pixels: the panels are not zoomed */
+    IM_VIEW_PANEL_Y = 69,
+    IM_VIEW_AIMING = 70,  /* 1 while the game aims with a cursor (a teleport, an air strike); after the weapon is
+                             picked only once the mouse has travelled */
+    IM_VIEW_AIM_X = 71,   /* that cursor in the view's pixels (the picture's * IM_VIEW_W / the picture's width) */
+    IM_VIEW_AIM_Y = 72,
+    IM_HDR_WORDS = 80
 };
 
 /* page -> wasm events */
@@ -123,16 +137,17 @@ typedef struct {
     SynReq  syn[INPUT_SYN_N];
 } HostMailbox;
 
-#define IM_OFF_PAD_NAME 256
-#define IM_OFF_NAMES    320
-#define IM_OFF_EV       4416
-#define IM_OFF_SYN      20800
-#define IM_BYTES        24896
+#define IM_OFF_PAD_NAME 320
+#define IM_OFF_NAMES    384
+#define IM_OFF_EV       4480
+#define IM_OFF_SYN      20864
+#define IM_BYTES        24960
 _Static_assert(sizeof(InEv) == 16 && sizeof(SynReq) == 16, "input record sizes");
 _Static_assert(offsetof(HostMailbox, pad_name) == IM_OFF_PAD_NAME, "mailbox layout");
 _Static_assert(offsetof(HostMailbox, names) == IM_OFF_NAMES, "mailbox layout");
 _Static_assert(offsetof(HostMailbox, ev) == IM_OFF_EV, "mailbox layout");
 _Static_assert(offsetof(HostMailbox, syn) == IM_OFF_SYN, "mailbox layout");
 _Static_assert(sizeof(HostMailbox) == IM_BYTES, "mailbox layout");
-_Static_assert(IM_TEXT + INPUT_TEXT_BYTES / 4 <= IM_HDR_WORDS, "the text entry fits the header");
+_Static_assert(IM_TEXT + INPUT_TEXT_BYTES / 4 <= IM_VIEW_FRAME, "the text entry fits before the view");
+_Static_assert(IM_VIEW_AIM_Y == IM_VIEW_FRAME + 8 && IM_VIEW_AIM_Y < IM_HDR_WORDS, "the view's nine words");
 #endif

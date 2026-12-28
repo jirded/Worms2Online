@@ -44,6 +44,19 @@ export const cs: Table = {
   'Nobody to play with? Arrange a match on Discord:': 'Není s kým hrát? Domluv se na Discordu:',
   'Full screen': 'Celá obrazovka',
   'Quit game': 'Ukončit hru',
+  'Turn your device sideways': 'Otoč zařízení naležato',
+  'Walk left': 'Chůze vlevo',
+  'Walk right': 'Chůze vpravo',
+  'Aim up': 'Mířit nahoru',
+  'Aim down': 'Mířit dolů',
+  'FIRE': 'PAL',
+  'jump': 'skok',
+  'backflip': 'salto',
+  'Next worm': 'Další červ',
+  'Fuse': 'Rozbuška',
+  'Continue': 'Pokračovat',
+  "Game's menu": 'Menu hry',
+  'Menu': 'Menu',
   'Close': 'Zavřít',
   'rules and weapons compared': 'srovnání pravidel a zbraní',
   'Lines in which the schemes differ are the bright ones. A weapon: ∞ without end, ×3 three of it, "after 4 turns" not before the fifth turn, "crates" it can come in a weapon crate.':
@@ -97,6 +110,7 @@ export const cs: Table = {
   'The game ended.': 'Hra skončila.',
   'The game was stopped.': 'Hra byla zastavena.',
   'The game ended with code {0}.': 'Hra skončila s kódem {0}.',
+  'You were away for more than 20 seconds and dropped out of the match.': 'Byl jsi pryč déle než 20 sekund a vypadl jsi ze zápasu.',
   'The host starts the next round.': 'Další kolo spustí hostitel.',
   'Closing the game…': 'Zavírám hru…',
 
@@ -162,6 +176,10 @@ export const cs: Table = {
   'None': 'Žádné',
   'Level {0}': 'Úroveň {0}',
   'How much of the background is drawn': 'Kolik pozadí se kreslí',
+  'Touch controls': 'Dotykové ovládání',
+  'Automatic': 'Automaticky',
+  'Always': 'Vždy',
+  'Never': 'Nikdy',
   'The game as it was: 640×480, no zooming.': 'Hra, jak bývala: 640×480, bez přibližování.',
   'A larger picture shows more of the terrain; "This window" is the size the window has when you press Play. Full screen: hold Esc to leave it (a short Esc is the menu of the game). Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.':
     'Větší obraz ukáže víc terénu; „Toto okno“ je velikost, jakou má okno ve chvíli, kdy stiskneš Hrát. Celá obrazovka: opustíš ji podržením Esc (krátké Esc je nabídka hry). Přiblížení: kolečko myši nebo + a − na numerické klávesnici; End nebo prostřední tlačítko ukáže zase všechno.',
@@ -454,6 +472,8 @@ export const cs: Table = {
   'Load a picture': 'Načíst obrázek',
   'Tools': 'Nástroje',
   'Brush size': 'Velikost štětce',
+  'Draw with a finger: Brush adds ground, Eraser takes it away, Fill fills a closed space.':
+    'Kresli prstem: Štětec přidává zem, Guma ji ubírá, Výplň vyplní uzavřený prostor.',
   'Left mouse button: the chosen tool. Right button: erase (with Fill, empty the ground under the pointer).':
     'Levé tlačítko myši: zvolený nástroj. Pravé tlačítko: guma (s Výplní vyprázdní zem pod ukazatelem).',
   'Stay': 'Zůstat',

@@ -56,7 +56,48 @@ test('ExtendedOptions.ini carries the blood', () => {
 });
 test('kept settings: anything that is not one becomes the default', () => {
   assert.deepEqual(D.displayFrom(undefined), D.defaultDisplay());
-  assert.deepEqual(D.displayFrom({ screen: 'huge', zoom: 'yes', smooth: false, blood: true }), { screen: 'screen', fullscreen: false, zoom: true, smooth: false, background: 5, fastCpu: true, blood: true });
-  assert.deepEqual(D.displayFrom({ screen: 'original', fullscreen: true, zoom: false, smooth: true, background: 3, fastCpu: false, blood: false }), { screen: 'original', fullscreen: true, zoom: false, smooth: true, background: 3, fastCpu: false, blood: false });
+  assert.deepEqual(D.displayFrom({ screen: 'huge', zoom: 'yes', smooth: false, blood: true }), { screen: 'screen', fullscreen: false, zoom: true, smooth: false, background: 5, fastCpu: true, blood: true, touch: 'auto' });
+  assert.deepEqual(D.displayFrom({ screen: 'original', fullscreen: true, zoom: false, smooth: true, background: 3, fastCpu: false, blood: false }), { screen: 'original', fullscreen: true, zoom: false, smooth: true, background: 3, fastCpu: false, blood: false, touch: 'auto' });
   assert.equal(D.displayFrom({ background: 9 }).background, 5);
+});
+test('touch: a phone gets 480 lines whatever its density', () => {
+  assert.deepEqual(D.touchSizesOf(832, 384), { w: 1040, h: 480, cavernW: 1040, cavernH: 480 });
+  assert.deepEqual(D.touchSizesOf(384, 832), D.touchSizesOf(832, 384));          // started upright: as if turned
+});
+test('touch: a tablet gets its height / 1.25', () => {
+  assert.deepEqual(D.touchSizesOf(1080, 810), { w: 864, h: 648, cavernW: 864, cavernH: 648 });
+});
+test('touch: never more than 1920x1080, never less than 640x480', () => {
+  const big = D.touchSizesOf(2560, 1440); assert.equal(big.h, 1080); assert.equal(big.w, 1920); assert.equal(big.cavernH, 854);
+  const thin = D.touchSizesOf(300, 290); assert.ok(thin.w >= 640 && thin.h >= 480);
+});
+test('touch: wanted by the setting, or by the main pointer when automatic', () => {
+  assert.equal(D.touchWanted('auto', true), true); assert.equal(D.touchWanted('auto', false), false);
+  assert.equal(D.touchWanted('on', false), true); assert.equal(D.touchWanted('off', true), false);
+});
+test('touch: only "this window" follows the touch rule', () => {
+  const d = { ...D.defaultDisplay(), screen: '1280x720' };
+  assert.deepEqual(D.pictureSizes(d, true, [832, 384], [2163, 998]), D.sizesOf('1280x720', 2163, 998));
+  assert.deepEqual(D.pictureSizes(D.defaultDisplay(), true, [832, 384], [2163, 998]), D.touchSizesOf(832, 384));
+  assert.deepEqual(D.pictureSizes(D.defaultDisplay(), false, [832, 384], [2163, 998]), D.sizesOf('screen', 2163, 998));
+});
+test('touch: the setting is kept, and unknown values are automatic', () => {
+  assert.equal(D.displayFrom({ touch: 'on' }).touch, 'on'); assert.equal(D.displayFrom({ touch: 7 }).touch, 'auto');
+});
+test('touch: a very long window is no wider than 1920', () => {
+  assert.deepEqual(D.touchSizesOf(3440, 1440), { w: 1920, h: 1080, cavernW: 1518, cavernH: 854 });
+});
+test('touch: both sides are even numbers', () => {
+  assert.deepEqual(D.touchSizesOf(1194, 834), { w: 956, h: 668, cavernW: 956, cavernH: 668 });
+});
+test('touch: full screen stays between the rounds of a match, and only there', () => {
+  assert.equal(D.fullscreenStays(true, true), true);
+  assert.equal(D.fullscreenStays(true, false), false);     // the match is over, or was abandoned
+  assert.equal(D.fullscreenStays(false, true), false);     // a mouse: left after every round, as it always was
+  assert.equal(D.fullscreenStays(false, false), false);
+});
+test('touch: full screen is offered to a game played by touch in the window, where there is full screen', () => {
+  const guest = { playing: true, full: false, enabled: true, declined: false };
+  assert.equal(D.offersFullscreen(guest), true);
+  for (const not of [{ playing: false }, { full: true }, { enabled: false }, { declined: true }]) assert.equal(D.offersFullscreen({ ...guest, ...not }), false, JSON.stringify(not));
 });

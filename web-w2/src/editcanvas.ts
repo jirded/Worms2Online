@@ -183,6 +183,9 @@ export function mountEditCanvas(box: HTMLElement, h: EditCanvasHost): EditCanvas
   land.addEventListener('pointercancel', stop);
   land.addEventListener('pointerleave', () => { pointer = null; drawOver(); });
   land.addEventListener('contextmenu', e => e.preventDefault());
+  // A finger's stroke is no gesture of the browser's either: Chrome takes a quick one for a fling, although nothing
+  // scrolls here, and the next tap (on a tool, say) only stops that fling and gives no click.
+  land.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
   new ResizeObserver(drawOver).observe(box);              // the marks keep their size on the page
 
   return {

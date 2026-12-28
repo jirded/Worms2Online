@@ -41,6 +41,19 @@ export const de: Table = {
   'Nobody to play with? Arrange a match on Discord:': 'Niemand zum Spielen da? Verabrede dich auf Discord:',
   'Full screen': 'Vollbild',
   'Quit game': 'Spiel beenden',
+  'Turn your device sideways': 'Dreh dein Gerät ins Querformat',
+  'Walk left': 'Nach links gehen',
+  'Walk right': 'Nach rechts gehen',
+  'Aim up': 'Höher zielen',
+  'Aim down': 'Tiefer zielen',
+  'FIRE': 'FEUER',
+  'jump': 'Sprung',
+  'backflip': 'Salto',
+  'Next worm': 'Nächster Wurm',
+  'Fuse': 'Zünder',
+  'Continue': 'Weiter',
+  "Game's menu": 'Spielmenü',
+  'Menu': 'Menü',
   'Close': 'Schließen',
   'rules and weapons compared': 'Regeln und Waffen im Vergleich',
   'Lines in which the schemes differ are the bright ones. A weapon: ∞ without end, ×3 three of it, "after 4 turns" not before the fifth turn, "crates" it can come in a weapon crate.':
@@ -94,6 +107,7 @@ export const de: Table = {
   'The game ended.': 'Das Spiel ist zu Ende.',
   'The game was stopped.': 'Das Spiel wurde angehalten.',
   'The game ended with code {0}.': 'Das Spiel endete mit dem Code {0}.',
+  'You were away for more than 20 seconds and dropped out of the match.': 'Du warst länger als 20 Sekunden weg und bist aus dem Match geflogen.',
   'The host starts the next round.': 'Die nächste Runde startet der Gastgeber.',
   'Closing the game…': 'Spiel wird geschlossen…',
 
@@ -159,6 +173,10 @@ export const de: Table = {
   'None': 'Keine',
   'Level {0}': 'Stufe {0}',
   'How much of the background is drawn': 'Wie viel vom Hintergrund gezeichnet wird',
+  'Touch controls': 'Touch-Steuerung',
+  'Automatic': 'Automatisch',
+  'Always': 'Immer',
+  'Never': 'Nie',
   'The game as it was: 640×480, no zooming.': 'Das Spiel, wie es war: 640×480, ohne Zoomen.',
   'A larger picture shows more of the terrain; "This window" is the size the window has when you press Play. Full screen: hold Esc to leave it (a short Esc is the menu of the game). Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.':
     'Ein größeres Bild zeigt mehr vom Gelände; „Dieses Fenster“ ist die Größe, die das Fenster hat, wenn du Spielen drückst. Vollbild: Esc gedrückt halten, um es zu verlassen (ein kurzes Esc ist das Menü des Spiels). Zoom: das Mausrad oder + und − auf dem Ziffernblock; Ende oder die mittlere Taste zeigt wieder alles.',
@@ -451,6 +469,8 @@ export const de: Table = {
   'Load a picture': 'Bild laden',
   'Tools': 'Werkzeuge',
   'Brush size': 'Pinselgröße',
+  'Draw with a finger: Brush adds ground, Eraser takes it away, Fill fills a closed space.':
+    'Zeichne mit dem Finger: Pinsel fügt Boden hinzu, Radierer nimmt ihn weg, Füllen füllt einen geschlossenen Raum.',
   'Left mouse button: the chosen tool. Right button: erase (with Fill, empty the ground under the pointer).':
     'Linke Maustaste: das gewählte Werkzeug. Rechte Maustaste: radieren (mit Füllen den Boden unter dem Zeiger leeren).',
   'Stay': 'Bleiben',

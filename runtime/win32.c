@@ -142,7 +142,74 @@ void vclock_tick(void){
            * come in under 4 ms. */
           { uint64_t hfr_vclock_floor_us(void); uint64_t fl = hfr_vclock_floor_us();
             if (step < fl) step = fl; }
+          uint64_t whole = step;
           if (step > 50000ull) step = 50000ull;   /* huge dt -> catch-up loop */
+
+          /* Worms 2, a machine that JOINED a network game (runtime/w2/ddraw.c vclock_owes_stalls).  The game
+           * runs the ticks its host deals out by this clock (a machine that shows 30 frames a second keeps up
+           * with one that shows 60), within some limit a frame: of a frame that took seconds it throws nearly
+           * all away, whether the cap above hid it or a read of the clock (host_us) showed it.  So a machine
+           * that stood still for a while (a phone that stopped the browser for some seconds, a SIGSTOP)
+           * played behind the others by the length of the stop for the rest of the match (seen: turn clocks
+           * 9 s apart, 17 s after a 10 s stop).
+           * So: while the game's messages come, what frames of 100 ms and more took beyond 50 ms is summed
+           * (`owed`), and with a quarter of a second of it the clock runs FAST: every frame shown moves it
+           * 50 ms at least (three times real time at 60 frames a second; nothing is gained while the frames
+           * themselves take that long).  For how long: the host sends this machine its next message only when
+           * the last one is acknowledged, so while it has more waiting than it makes, its messages come
+           * faster than in a quiet second (vclock_supply counts the new ones).  The seconds are counted from
+           * the SECOND new message after the stop (the first may have been waiting here all along, and a
+           * phone's link may need a while to come back), and again after another stop of a second or more;
+           * when two seconds in a row bring no more than a quiet one, the game is where the host is, or the
+           * link carries no more, and the clock goes back to real time.  (Paying a fixed debt
+           * back instead ran the clock fast also while no message had come yet, and that time was lost again:
+           * 3 s behind after one stop, none after the next.)  `quiet` errs upwards (it follows a fall slowly),
+           * because too low a value would keep the clock fast.  Whatever the messages do, the fast clock ends
+           * when it has run for three times the lost time (2 s at least, a minute at most; from the last
+           * stop), looked at at every frame.
+           * Not on the machine that hosts: its clock deals the ticks out, and the others cannot follow a host
+           * that runs fast (seen: the joiner 10 s behind a host that made a 10 s stop up).  A host that stood
+           * still simply holds the game for everybody, as it always did.
+           * VCLOCK_CATCHUP=0: none of this (to compare). */
+          int vclock_owes_stalls(void); uint32_t vclock_supply(void);
+          static uint64_t owed, win_t0, fast_t0; static uint32_t win_n0;
+          static int fast, waiting, low, flowing, catchup = -1;
+          static double quiet = 10.0;                  /* new messages in a second of play, as far as seen */
+          if (catchup < 0){ const char *e = ENVC("VCLOCK_CATCHUP"); catchup = !(e && *e == '0'); }
+          if (catchup && vclock_owes_stalls()){
+              uint32_t got = vclock_supply();
+              if (!win_t0){ win_t0 = now; win_n0 = got; }
+              if (flowing && whole >= 100000ull) owed += whole - 50000ull;
+              if (!fast && owed >= 250000ull){
+                  fprintf(stderr, "  [clock] %.1f s of the network game lost in long frames: the clock runs fast until the game has caught up\n", (double)owed / 1e6);
+                  fast = 1; waiting = 2; low = 0; fast_t0 = win_t0 = now; win_n0 = got;
+              } else if (fast && whole >= 1000000ull){ waiting = 2; low = 0; fast_t0 = win_t0 = now; win_n0 = got; }   /* another stop */
+              if (fast){
+                  const char *why = 0;
+                  uint64_t most = owed * 3ull;
+                  if (most < 2000000ull) most = 2000000ull; else if (most > 60000000ull) most = 60000000ull;
+                  if (waiting){                                              /* for the second new message */
+                      uint32_t n = got - win_n0;
+                      if (n){ waiting = n >= (uint32_t)waiting ? 0 : waiting - (int)n; win_t0 = now; win_n0 = got; }
+                  } else if (now - win_t0 >= 1000000ull){                    /* a second's new messages */
+                      double rate = (double)(got - win_n0) * 1e6 / (double)(now - win_t0);
+                      if (rate > quiet * 1.1 + 0.5) low = 0;
+                      else if (++low >= 2) why = "for two seconds the host's messages have come no faster than in a quiet one";
+                      win_t0 = now; win_n0 = got;
+                  }
+                  if (!why && now - fast_t0 > most) why = waiting ? "no message has come" : "it has run fast for long enough";
+                  if (why){
+                      fprintf(stderr, "  [clock] the clock is the real one again after %.1f s: %s (%.1f in a quiet one)\n", (double)(now - fast_t0) / 1e6, why, quiet);
+                      fast = waiting = low = 0; owed = 0; win_t0 = now; win_n0 = got;
+                  }
+              } else if (now - win_t0 >= 1000000ull){
+                  double rate = (double)(got - win_n0) * 1e6 / (double)(now - win_t0);
+                  if (rate > 0) quiet += rate > quiet ? (rate - quiet) / 2.0 : (rate - quiet) / 16.0;
+                  flowing = got != win_n0;
+                  win_t0 = now; win_n0 = got;
+              }
+              if (fast && step + cr < 50000ull) step = 50000ull - cr;
+          } else { owed = 0; fast = waiting = low = flowing = 0; win_t0 = 0; }
       }
       atomic_fetch_add(&g_vclock_base, step + cr); }
     atomic_store(&g_real_base, now);
@@ -158,6 +225,10 @@ void vclock_tick(void){
 _Atomic uint64_t g_vclock_freeze = 0;
 /* Porsche (runtime/porsche/w2_hle.c): 1 = the clock runs at real speed in a long stall */
 __attribute__((weak)) int vclock_stall_runs_real(void){ return 0; }
+/* Worms 2 (runtime/w2/ddraw.c): 1 = this machine joined a network game: after a stall the clock runs fast for a
+ * while (vclock_tick); vclock_supply: how many new messages of the game have come so far */
+__attribute__((weak)) int vclock_owes_stalls(void){ return 0; }
+__attribute__((weak)) uint32_t vclock_supply(void){ return 0; }
 uint64_t host_us(void){
     { uint64_t fz = atomic_load(&g_vclock_freeze); if (__builtin_expect(fz != 0, 0)) return fz; }
     uint64_t base = atomic_load(&g_vclock_base);

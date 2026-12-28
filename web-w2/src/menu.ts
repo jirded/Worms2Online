@@ -1,7 +1,7 @@
 // The match menu of the start page: the teams (who plays them, their worms' names), a few numbers and the terrain.
 // What is chosen stays in this browser (localStorage) and becomes data\game.dat at Play (prepare.ts).
 import { MAX_TEAMS, MAX_WORMS_IN_ALL, NAME_MAX, WORMS, checkMatch, cleanSpeech, nameOr, type Control, type Match, type Team } from './gamedat';
-import { defaultDisplay, displayFrom, sizesOf, type DisplayState, type ScreenChoice } from './display';
+import { defaultDisplay, displayFrom, pictureSizes, touchWanted, type DisplayState, type ScreenChoice, type TouchChoice } from './display';
 import { randomWorms } from './names';
 import { everyLanguage, tn, tx } from './i18n';
 import { LAND_PREFIX, ROOM_LAND } from './lands';
@@ -37,6 +37,10 @@ export const viewportPixels = (): [number, number] => {
   const r = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
   return [Math.round(window.innerWidth * r), Math.round(window.innerHeight * r)];
 };
+/** The same in CSS pixels: what the picture is sized by when it is played by touch (display.ts) */
+export const viewportCss = (): [number, number] => [window.innerWidth, window.innerHeight];
+/** whether the device's main pointer is a finger */
+export const coarsePointer = () => matchMedia('(pointer: coarse)').matches;
 
 const KEY = 'w2.menu.v1';
 const NAMES = [
@@ -277,6 +281,8 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
         field(tx('Background'), select([['5', tx('Full##background')], ['3', tx('Sky only')], ['0', tx('None')]].map(([v, t]) => [v, t] as [string, string])
           .concat([0, 3, 5].includes(st.display.background) ? [] : [[String(st.display.background), tx('Level {0}', st.display.background)]]),
           String(st.display.background), tx('How much of the background is drawn'), v => { st.display.background = +v; keep(); })),
+        field(tx('Touch controls'), select([['auto', tx('Automatic')], ['on', tx('Always')], ['off', tx('Never')]], st.display.touch, tx('Touch controls'),
+          v => { st.display.touch = v as TouchChoice; render(); keep(); })),
       ),
       el('p', { className: 'note', textContent: st.display.screen === 'original'
         ? tx('The game as it was: 640×480, no zooming.')
@@ -305,10 +311,13 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
   function screenOptions(): [string, string][] {
     return [['screen', windowLabel()], ['1920x1080', '1920×1080'], ['1280x720', '1280×720'], ['original', tx('Original (640×480)')]];
   }
-  /** the first choice names the size the window gives now; it follows the window */
+  /** the first choice names the size the window gives now (it follows the window), or the screen when the game will be
+   *  full screen: as chosen, and always when it is played by touch, where the browser can do it (main.ts run) */
   function windowLabel() {
-    const s = sizesOf('screen', ...(st.display.fullscreen ? screenPixels() : viewportPixels()))!;
-    return `${st.display.fullscreen ? tx('Your screen') : tx('This window')} (${s.w}×${s.h})`;
+    const touch = touchWanted(st.display.touch, coarsePointer()), full = st.display.fullscreen || (touch && !!document.fullscreenEnabled);
+    const css: [number, number] = full ? [screen.width, screen.height] : viewportCss();
+    const s = pictureSizes({ ...st.display, screen: 'screen' }, touch, css, full ? screenPixels() : viewportPixels())!;
+    return `${full ? tx('Your screen') : tx('This window')} (${s.w}×${s.h})`;
   }
   let sizeSelect: HTMLSelectElement | null = null;
   window.addEventListener('resize', () => { const o = sizeSelect?.querySelector('option[value="screen"]'); if (o) o.textContent = windowLabel(); });

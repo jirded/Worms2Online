@@ -2,7 +2,7 @@
 // names, same numbers; web/tools/check-proto.mjs compares the two files).
 
 export const INPUT_MAGIC = 0x4E494E50;
-export const INPUT_VERSION = 1;
+export const INPUT_VERSION = 2;     // 2: a longer header (the view), everything after it moved
 export const INPUT_EV_N = 1024;
 export const INPUT_SYN_N = 256;
 export const INPUT_NAME_LEN = 16;
@@ -46,7 +46,20 @@ export const IM_VIEW_ROLL = 38;     // page: float bits, the phone's tilt the 3D
 export const IM_MENU_SCALE = 39;    // page: float bits, the menus' help bar buttons' and arrows' size (1 = the game's own;
                                     // 0 = not set; negative: the arrows' alone, the bar at the game's own)
 export const IM_TEXT = 40;          // wasm: 40..63, its text (cp1252, NUL-padded)
-export const IM_HDR_WORDS = 64;
+export const IM_VIEW_FRAME = 64;     // wasm: 64..72, Worms 2's view, once a frame: the runtime's frame number;
+                                    // the others are 0 while the game has none
+export const IM_VIEW_MENU = 65;      // 1 while the game's menu (Escape) is open
+export const IM_VIEW_W = 66;         // the view's size: the part of the world shown, in world pixels; the zoom
+                                    // makes it smaller or larger than the picture
+export const IM_VIEW_H = 67;
+export const IM_VIEW_PANEL_X = 68;   // the weapon panel's cursor, from the panel's top left corner, in the picture's own
+                                    // pixels: the panels are not zoomed
+export const IM_VIEW_PANEL_Y = 69;
+export const IM_VIEW_AIMING = 70;    // 1 while the game aims with a cursor (a teleport, an air strike); after the
+                                    // weapon is picked only once the mouse has travelled
+export const IM_VIEW_AIM_X = 71;     // that cursor in the view's pixels (the picture's * IM_VIEW_W / the picture's width)
+export const IM_VIEW_AIM_Y = 72;
+export const IM_HDR_WORDS = 80;
 
 // events, page -> wasm
 export const IEV_KEY_DOWN = 1;
@@ -100,11 +113,11 @@ export const KSYN_MOUSE_UP = 9;
 export const KSYN_SCROLL = 10;
 
 // byte offsets
-export const IM_OFF_PAD_NAME = 256;
-export const IM_OFF_NAMES = 320;
-export const IM_OFF_EV = 4416;
-export const IM_OFF_SYN = 20800;
-export const IM_BYTES = 24896;
+export const IM_OFF_PAD_NAME = 320;
+export const IM_OFF_NAMES = 384;
+export const IM_OFF_EV = 4480;
+export const IM_OFF_SYN = 20864;
+export const IM_BYTES = 24960;
 
 // runtime/gamepad.h
 export const PAD_A = 0, PAD_B = 1, PAD_X = 2, PAD_Y = 3, PAD_LB = 4, PAD_RB = 5, PAD_BACK = 6, PAD_START = 7,

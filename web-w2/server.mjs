@@ -9,7 +9,8 @@
 //   /data-manifest           every file and folder: {files: [{p, s, m} | {p, d: 1}], blocks}
 //   /data-blocks/<path>?b=&n= blocks b .. b+n-1 of 1 MiB of a file
 //   /data/<path>             the file, with byte ranges
-//   /server.json             what the page asks of the server: {log, contact}
+//   /server.json             what the page asks of the server: {log, contact, alive}; alive: the relay knows the sign of
+//                            life 'A' (relay.mjs), which an older one would close the page's link for
 // and, as WebSockets from its own pages only, /lobby (lobby.mjs: the rooms) and /relay (relay.mjs: the games'
 // messages).  Every answer is cross-origin isolated (COOP/COEP), which SharedArrayBuffer needs.  The game folder
 // is read only, and ALL OF IT IS SERVED: a public server gets a clean copy (deploy/game_copy.sh).
@@ -182,7 +183,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 204, {}, '');
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { Allow: 'GET, HEAD' }, '');
-    if (p === '/server.json') return send(res, 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }, JSON.stringify({ log: !PUBLIC, contact: CONTACT }));
+    if (p === '/server.json') return send(res, 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }, JSON.stringify({ log: !PUBLIC, contact: CONTACT, alive: true }));
     if (p === '/robots.txt') return send(res, 200, { 'Content-Type': MIME['.txt'] }, 'User-agent: *\nDisallow: /data/\nDisallow: /data-blocks/\nDisallow: /data-manifest\nDisallow: /game.wasm\n');
     if (p === '/data-manifest') {
       return send(res, 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }, await manifestCached());

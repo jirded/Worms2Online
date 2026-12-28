@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Worms 2 web</title>
 <meta name="description" content="Worms 2 (1997) in your browser: play against the computer or online with friends. Free fan project, not affiliated with or endorsed by Team17.">
 <meta name="theme-color" content="#090c24">
@@ -124,6 +124,41 @@
 
 <div id="stage" hidden>
   <canvas id="screen" width="640" height="480" tabindex="0"></canvas>
+  <!-- the buttons over the picture while a game is played by touch (src/touch.ts).  The cross is one element: which
+       arrow a finger is on is told by its place -->
+  <div id="touch" hidden data-nfsu2-ui>
+    <div id="t-cross">
+      <span class="left" role="img" aria-label="Walk left" data-ta></span>
+      <span class="right" role="img" aria-label="Walk right" data-ta></span>
+      <span class="up" role="img" aria-label="Aim up" data-ta></span>
+      <span class="down" role="img" aria-label="Aim down" data-ta></span>
+    </div>
+    <button id="t-fire" type="button" data-t>FIRE</button>
+    <button id="t-jump" type="button" data-t>jump</button>
+    <button id="t-flip" type="button" data-t>backflip</button>
+    <button id="t-weapons" type="button" data-t>Weapons</button>
+    <button id="t-worm" type="button" data-t>Next worm</button>
+    <button id="t-fuse" type="button" aria-label="Fuse" data-ta>1–5</button>
+    <button id="t-menu" type="button" aria-label="Menu" data-ta>☰</button>
+    <div id="t-fuse-row" hidden><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button><button type="button">5</button></div>
+    <!-- the only one while the game's weapon panel or menu is enlarged -->
+    <button id="t-close" type="button" hidden data-t>Close</button>
+  </div>
+  <!-- the page's own menu (the ☰ above); outside #touch, whose buttons get no clicks -->
+  <div id="sheet" role="dialog" aria-label="Menu" data-ta hidden data-nfsu2-ui>
+    <button id="s-continue" type="button" data-t>Continue</button>
+    <button id="s-menu" type="button" data-t>Game's menu</button>
+    <button id="s-full" type="button" data-t>Full screen</button>
+    <button id="s-quit" type="button" data-t>Quit game</button>
+  </div>
+  <!-- over the picture while a game played by touch is held upright (style.css) -->
+  <div id="rotate" data-t>Turn your device sideways</div>
+  <!-- a game played by touch that has started in the window (a guest's round in a room starts without a tap): a tap
+       here makes the page full screen (src/main.ts offerFullscreen) -->
+  <div id="fsrow" data-nfsu2-ui>
+    <button id="fsask" type="button" hidden data-t>Full screen</button>
+    <button id="fsask-x" type="button" hidden aria-label="Close" data-ta>✕</button>
+  </div>
   <div id="bar" hidden data-nfsu2-ui>
     <span id="fps">– fps</span>
     <button id="full" type="button" data-t>Full screen</button>

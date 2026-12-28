@@ -98,6 +98,7 @@ static uint32_t bytes_pp(uint32_t bpp){ return (bpp + 7u) / 8u; }
 __attribute__((weak)) void w2_fb_present(const uint8_t *pix, int w, int h, int pitch, int bpp, const uint8_t (*pal)[4]){
     (void)pix; (void)w; (void)h; (void)pitch; (void)bpp; (void)pal; }
 void vclock_tick(void); void watchdog_on_present(void);
+void w2_touch_frame(void);                             /* w2_touch.c: the game's view for the page */
 long metal_frames(void){ return (long)g_frames; }     /* the runtime's frame count (keyboard.c, the logs) */
 /* win32.c's clock moves with the frames, and without frames only creeps.  Before the first frame there is
  * nothing to pace: a network game waits there for its connection and its players in loops that count the
@@ -108,6 +109,13 @@ long metal_frames(void){ return (long)g_frames; }     /* the runtime's frame cou
  * burst now and then, and the page that had loaded first never got out of its loading picture. */
 int w2_dplay_open(void);                              /* dplay.c */
 int vclock_stall_runs_real(void){ return g_frames == 0 || w2_dplay_open(); }
+/* A machine that joined a network game runs the ticks the host deals out, by its own clock.  The time of a frame
+ * that took seconds (the browser stopped by the phone for a moment) is lost to it, and the game then plays
+ * behind the others for the rest of the match: win32.c's clock then runs fast for as long as the host's messages
+ * come faster than it makes them (vclock_tick). */
+int w2_dplay_joined(void); uint32_t w2_dplay_news(void);   /* dplay.c */
+int vclock_owes_stalls(void){ return w2_dplay_joined(); }
+uint32_t vclock_supply(void){ return w2_dplay_news(); }
 /* the screen's size for GetSystemMetrics and the page's mouse mapping (runtime/web/input_web.c) */
 void metal_game_size(unsigned *w, unsigned *h){ if (w) *w = g_mode_w; if (h) *h = g_mode_h; }
 
@@ -210,6 +218,15 @@ static void present(int flip){
         g_vblank_waited = 0;
     }
     g_frames++;
+    /* W2_STALL=<frame>:<ms>: the thread that shows the frames stands still for that long (4 s when no time is
+     * given) at that frame, reading no clock, as a machine does whose system stopped the program for a moment (a
+     * test's: what a joiner of a network game does afterwards, win32.c vclock_tick) */
+    { static long at = -1, ms;
+      if (at < 0){ const char *e = getenv("W2_STALL"); at = 0;
+                   if (e && *e){ at = atol(e); if (at < 0) at = 0; const char *c = strchr(e, ':'); ms = c ? atol(c + 1) : 4000; if (ms < 0) ms = 0; } }
+      if (at > 0 && (long)g_frames == at){ fprintf(stderr, "[ddraw] W2_STALL: standing still for %ld ms at frame %ld\n", ms, at);
+          struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L }; nanosleep(&ts, 0); } }
+    w2_touch_frame();
     watchdog_on_present();
     vclock_tick();
     if ((g_frames % 600) == 1) fprintf(stderr, "[ddraw] frame %llu (%ux%u, %u bits)\n", (unsigned long long)g_frames, s->w, s->h, s->bpp);

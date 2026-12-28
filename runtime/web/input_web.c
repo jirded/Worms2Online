@@ -398,7 +398,9 @@ static void mouse_release_all(void){
 /* position in the shown image (1/65536 of its size) -> the game's client
  * area, narrowed to the HUD's area as metal.m's mouse_from_point does; the
  * relative motion DirectInput reports is the same move in game pixels */
-static double g_last_nx = -1, g_last_ny = -1, g_frac_dx, g_frac_dy;
+static double g_last_nx, g_last_ny, g_frac_dx, g_frac_dy;
+static int g_last_known;             /* a first position has come: the next ones are travel from it (a locked
+                                        pointer's, or the page's own, may be any distance outside the image) */
 /* Worms 2: SetCursorPos.  The game keeps the Windows cursor in the middle of the screen: its
  * WM_MOUSEMOVE handler (0x42b851) adds the position's distance from there to a cursor of its own and
  * puts the Windows cursor back with SetCursorPos.  So once the game has placed the cursor, the cursor
@@ -417,12 +419,12 @@ static void mouse_move(const InEv *e){
     double nx = ((double)e->a / 65536.0 - (1.0 - ax) * 0.5) / ax;
     double ny = ((double)e->b / 65536.0 - (1.0 - ay) * 0.5) / ay;
     int dx = 0, dy = 0;
-    if (g_last_nx >= -0.5){
+    if (g_last_known){
         g_frac_dx += (nx - g_last_nx) * lw; g_frac_dy += (ny - g_last_ny) * lh;
         dx = (int)g_frac_dx; dy = (int)g_frac_dy;
         g_frac_dx -= dx; g_frac_dy -= dy;
     }
-    g_last_nx = nx; g_last_ny = ny;
+    g_last_nx = nx; g_last_ny = ny; g_last_known = 1;
     double x = nx * lw, y = ny * lh;
     if (atomic_load(&g_warp)){ x = atomic_load(&g_mouse_x) + dx; y = atomic_load(&g_mouse_y) + dy; }
     if (x < 0.0) x = 0.0; else if (x > lw - 1.0) x = lw - 1.0;
@@ -605,6 +607,15 @@ void input_web_frame(void){
     for (unsigned i = 0; i < INPUT_TEXT_BYTES / 4u; i++)
         atomic_store(&MH(IM_TEXT + i), (uint32_t)txt[4*i] | (uint32_t)txt[4*i+1] << 8 | (uint32_t)txt[4*i+2] << 16 | (uint32_t)txt[4*i+3] << 24);
     atomic_store(&MH(IM_TEXT_SEQ), s + 2u);
+}
+
+/* ---- the game's view, for the page's touch controls ------------------------------- */
+/* Worms 2 (runtime/w2/w2_touch.c), once a frame: the words IM_VIEW_FRAME .. IM_VIEW_AIM_Y in their order.  No
+ * seqlock: a page that reads while they are written gets some of them one frame younger than the others. */
+/* The frame goes last and the page reads it first: who sees a new frame never gets older values with it. */
+void input_publish_view(const int32_t v[9]){
+    if (atomic_load(&MH(IM_MAGIC)) != INPUT_MAGIC) return;      /* no mailbox yet (input_web_init) */
+    for (int i = 8; i >= 0; i--) atomic_store(&MH(IM_VIEW_FRAME + i), (uint32_t)v[i]);
 }
 
 void input_web_init(void){

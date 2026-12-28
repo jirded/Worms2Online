@@ -95,6 +95,11 @@ systemctl restart worms2-web
 
 A restart ends the rooms and the matches being played: the players' pages say that the connection was lost.
 
+A player whose page shows no sign of life for 20 seconds (a phone freezes a page that is put away) is dropped from
+the match, and the others play on. The relay in the server decides that, so a change of it (`web-w2/relay.mjs`)
+works only after the server is restarted. Pages loaded before the restart keep working: they send no sign of life
+and are never dropped by this rule.
+
 ## Rooms announced on a Discord server (if the site has one)
 
 A room without a password that still waits for players a quarter of a minute after it was made is announced in a
@@ -115,7 +120,7 @@ The server's log then says `rooms that wait for players are announced on Discord
 ## Checking it
 
 - `https://<the site>/` shows the choice of a local or an online game; the browser's console has no errors;
-- `https://<the site>/server.json` says `{"log":false,"contact":"..."}`;
+- `https://<the site>/server.json` says `{"log":false,"contact":"...","alive":true}`;
 - a local game starts and plays;
 - two people on two machines: one makes a room, the other joins from the list, both say Ready, the round plays
   on both;

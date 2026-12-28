@@ -20,6 +20,8 @@ export interface GameOptions {
   canvas: HTMLCanvasElement;
   /** made inside the Play click, so it may play; closed when the game ends */
   audio: AudioContext;
+  /** the music's element, made inside the Play click too, or in a room's Ready (music.ts takeMusic) */
+  music: HTMLAudioElement;
   /** added to HOME, NFSU2_SAVEDIR and NFSU2_READONLY_DATA */
   env: Record<string, string>;
   log(s: string): void;
@@ -33,6 +35,13 @@ export interface GameOptions {
   /** a network match: the game is never told that its window is not the active one (it would stop showing
    *  frames and keep its network going in a loop that never sleeps, while the others wait) */
   network?: boolean;
+  /** the server's relay knows the sign of life (/server.json `alive`): the network match's link gives it */
+  alive?: boolean;
+  /** the relay has dropped this page from the network match: it was frozen for too long.  The game goes on until it
+   *  ends by itself, without the others */
+  onDropped?(): void;
+  /** played by touch */
+  touch?: boolean;
 }
 
 export interface RunningGame {
@@ -112,8 +121,8 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
     void proc.registered(HOST_KIND_NET).then(r => {
       if (over) return;
       const w = new Worker(new URL('/net.js', import.meta.url), { type: 'module', name: 'net' });
-      w.onmessage = e => { if (e.data?.t === 'log') log(e.data.s); };
-      w.postMessage({ memory: proc.memory, ptr: r.ptr, url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay` });
+      w.onmessage = e => { if (e.data?.t === 'log') log(e.data.s); else if (e.data?.t === 'dropped') o.onDropped?.(); };
+      w.postMessage({ memory: proc.memory, ptr: r.ptr, url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay`, alive: !!o.alive });
       undo.push(() => w.terminate());
     });
     let audio: AudioHandle | null = null;
@@ -123,13 +132,13 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
     if (audio && o.tracks && (o.musicVolume ?? 0) > 0) {
       let gone = false;
       undo.push(() => { gone = true; });
-      void attachMusic(proc, o.tracks, { context: o.audio, volume: o.musicVolume!, log })
+      void attachMusic(proc, o.tracks, { element: o.music, context: o.audio, volume: o.musicVolume!, log })
         .then(m => { if (gone) m.detach(); else undo.push(() => m.detach()); }, e => log(`[music] ${e}`));
     }
     // The game draws its own cursor and moves it by the mouse's travel: the page takes the pointer at a click on
     // the picture (pointer lock).  Chrome gives the pointer back at Escape and keeps that key press to itself, so
     // the game's Escape (its menu) is sent from here when the lock ends that way.
-    const input = attachInput(proc, canvas, { log, pointerLock: true, keepActive: !!o.network });
+    const input = attachInput(proc, canvas, { log, pointerLock: true, fingers: o.touch ? 'none' : 'mouse', keepActive: !!o.network });
     undo.push(() => input.detach());
     let escAt = -1e9, ownRelease = false;
     const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape' && e.isTrusted) escAt = performance.now(); };

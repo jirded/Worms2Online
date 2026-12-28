@@ -26,14 +26,17 @@ button:disabled { cursor: default; opacity: 0.45; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 h2 { margin: 0 0 16px; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: 0.01em; }
 h2::first-letter { text-transform: uppercase; }
-.col { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+/* The page reaches under a phone's notch and rounded corners (viewport-fit=cover in index.html): its backgrounds may
+   lie there, what is read or pressed may not.  Everywhere else these are 0. */
+:root { --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
+.col { max-width: 1080px; margin: 0 auto; padding: 0 max(24px, var(--safe-r)) 0 max(24px, var(--safe-l)); }
 .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- the sky */
 #start { position: relative; isolation: isolate; overflow: clip; background: linear-gradient(var(--night), var(--dusk) 60%, var(--horizon)); }
 #start[hidden] { display: none; }
 #stars { position: absolute; z-index: -1; left: 0; top: 0; width: 1px; height: 1px; border-radius: 50%; }
-#sky { padding: 44px 0 30px; }
+#sky { padding: calc(44px + var(--safe-t)) 0 30px; }
 h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; font-weight: 800; letter-spacing: -0.01em; }
 .sub { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
 /* The page's sentences are put into its language by the script (src/i18n.ts): nothing is shown before, so that
@@ -41,7 +44,7 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; font-weigh
 html:not([data-lang]) body { visibility: hidden; }
 /* the choice of language, at the title's right */
 #sky .col { position: relative; }
-#lang { position: absolute; right: 24px; top: 4px; z-index: 5; font-size: 14px; font-weight: 600; }
+#lang { position: absolute; right: max(24px, var(--safe-r)); top: 4px; z-index: 5; font-size: 14px; font-weight: 600; }
 .flag { flex: none; width: 24px; height: 16px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.28); }
 .langbtn { display: flex; align-items: center; gap: 10px; min-width: 164px; padding: 8px 12px; color: var(--text); background: var(--box);
   border: 1px solid var(--edge); border-radius: 8px; }
@@ -63,17 +66,22 @@ html:not([data-lang]) body { visibility: hidden; }
 
 /* ---- the menu, in boxes like the game's labels; beside it what starts the game */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
-.menu, #match { display: grid; gap: 16px; }
+.menu, #match { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .panel, .fire, #result { padding: 22px 24px; background: var(--box); border: 1px solid var(--edge); border-radius: 10px; }
 #match input[type="text"], #match select { min-width: 0; color: var(--text); background: var(--inset); border: 1px solid var(--edge);
   border-radius: 6px; padding: 7px 10px; }
 #match input[type="text"]:hover, #match select:hover:not(:disabled) { border-color: var(--edge-strong); }
 #match select:disabled { opacity: 0.5; }
 #match.locked { opacity: 0.55; }
-.teams { list-style: none; margin: 0 0 14px; padding: 0; }
+.teams { container-type: inline-size; list-style: none; margin: 0 0 14px; padding: 0; }
 .team { padding: 10px 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
 .team:first-child { padding-top: 0; }
 .trow { display: grid; grid-template-columns: 1fr auto minmax(0, 224px) auto; gap: 8px; align-items: center; }
+/* where the list is narrow (a phone, or beside Play in a window of some 900px) a team is in two lines: in one, nothing
+   would be left for its name.  Not in a wider window with a mouse */
+@media (max-width: 900px), (pointer: coarse) {
+  @container (max-width: 600px) { .trow { grid-template-columns: 1fr 1fr; } }
+}
 /* a team's name as the game writes it over its worms: in the team's colour */
 #match input.tname { color: var(--team); border-color: var(--team); font-weight: 700; }
 .tvoicebox { display: flex; gap: 4px; min-width: 0; }
@@ -324,9 +332,18 @@ dialog .note.bad { color: var(--bad); }
 #result-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); font-variant-numeric: tabular-nums; }
 #result-table tr:last-child td { border-bottom: 0; }
 
+/* Between the rounds of a match played by touch (main.ts refresh) the start page is on a phone lying on its side, a
+   window about 384px high: what the round came to and Play are side by side there, both in view. */
+body[data-between] #result { scroll-margin-top: 12px; }
+@media (min-width: 640px) and (max-width: 900px) and (orientation: landscape) {
+  body[data-between] .layout { grid-template-columns: minmax(0, 1fr) 260px; }
+  body[data-between] .side { display: grid; top: 12px; }
+  body[data-between] .fire { position: static; order: 0; border-radius: 10px; }
+}
+
 /* ---- the foot: a strip of ground (src/landscape.ts; a click blows a hole in it), and the water over its feet */
 #land { display: block; width: 100%; height: 190px; margin-top: 36px; cursor: crosshair; touch-action: manipulation; }
-#water { position: relative; margin-top: -22px; padding: 62px 0 56px; color: #eaf7f5;
+#water { position: relative; margin-top: -22px; padding: 62px 0 calc(56px + var(--safe-b)); color: #eaf7f5;
   background: linear-gradient(var(--sea-light) 0 7px, var(--sea) 7px 30px, var(--sea-deep) 30px); }
 #water::before, #water::after { content: ""; position: absolute; left: 0; right: 0; background-repeat: repeat-x; }
 #water::before { top: -11px; height: 12px; background-image: radial-gradient(ellipse 24px 11px at 50% 100%, var(--sea-light) 96%, transparent); background-size: 46px 12px; }
@@ -340,42 +357,136 @@ kbd { font: inherit; font-size: 14px; padding: 1px 7px; border: 1px solid rgb(23
   .layout { grid-template-columns: minmax(0, 1fr); }
   /* Play stays in reach at the bottom of the window; the list of teams is the menu's own there */
   .side { display: contents; }
-  .fire { position: sticky; bottom: 0; order: 3; padding: 12px 16px; background: var(--box-solid); border-radius: 10px 10px 0 0; }
+  .fire { position: sticky; bottom: 0; order: 3; padding: 12px 16px calc(12px + var(--safe-b)); background: var(--box-solid); border-radius: 10px 10px 0 0; }
   #roster { display: none; }
   #play { padding: 12px 16px; font-size: 22px; }
   #status { margin-top: 10px; font-size: 14px; }
   #land { height: 140px; }
 }
+/* a phone on its side: Play and what the status says beside it, in one low line */
+@media (max-width: 900px) and (max-height: 480px) {
+  body:not([data-between]) .fire { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0 16px; align-items: center; padding: 8px 16px calc(8px + var(--safe-b)); }
+  body:not([data-between]) .fire :is(#status, .foot) { margin: 0; }
+}
 @media (max-width: 560px) {
   .worms { grid-template-columns: repeat(2, 1fr); }
-  .trow { grid-template-columns: 1fr 1fr; }
+  #match .trow.own { grid-template-columns: minmax(0, 1fr); }
   #home { grid-template-columns: 1fr; }
   .choice.wide { grid-template-columns: 1fr; }
-  table.rooms :is(th, td):nth-child(2), .roomland span { display: none; }
-  .col { padding: 0 12px; }
+  /* a room in two lines: its name, then how many, the lock, the look at its terrain and Join */
+  table.rooms thead, table.rooms td:nth-child(2), .roomland span { display: none; }
+  table.rooms, table.rooms tbody { display: block; }
+  table.rooms tr { display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
+  table.rooms td { padding: 0; border: 0; }
+  table.rooms td.roomname { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  table.rooms td.roomland { text-align: right; }
+  #moviedlg .actions { flex-wrap: wrap; justify-content: flex-end; }
+  #movie-count { flex: 1 1 100%; text-align: left; }
+  #result-table { font-size: 14px; }
+  #result-table th { font-size: 13px; hyphens: auto; }
+  #result-table :is(th, td) { padding-right: 6px; }
+  #result { overflow-x: auto; }                                    /* a very long name of a team */
+  .col { padding: 0 max(12px, var(--safe-r)) 0 max(12px, var(--safe-l)); }
   .panel, #result { padding: 18px 16px; }
-  #sky { padding: 28px 0 22px; }
+  #sky { padding: calc(28px + var(--safe-t)) 0 22px; }
 }
 @media (prefers-reduced-motion: reduce) { #play { transition: none; } }
 
-/* ---- the stage: the game's picture as large as fits; its pixels kept sharp, or smoothed (the menu's "Stretched") */
+/* ---- the stage: the game's picture as large as fits; its pixels kept sharp, or smoothed (the menu's "Stretched").
+   Its height is the part of the window that is seen (dvh): 100vh reaches under Safari's bar on a phone, and the
+   foot of the picture has the game's timer.  The picture (--w, --h: the room it has) stays out of the notch. */
 #screen.smooth { image-rendering: auto; }
-#stage { position: fixed; inset: 0; background: #000; display: grid; place-items: center; }
+#stage { --vh: 100vh; --w: calc(100vw - var(--safe-l) - var(--safe-r)); --h: calc(var(--vh) - var(--safe-t) - var(--safe-b));
+  position: fixed; inset: 0; height: var(--vh); padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  background: #000; display: grid; place-items: center; }
+@supports (height: 100dvh) { #stage { --vh: 100dvh; } }
 #stage[hidden] { display: none; }
 #screen { --game-aspect: 1.3333; display: block; outline: none; cursor: none; image-rendering: pixelated;
-  width: min(100vw, 100vh * var(--game-aspect)); height: min(100vh, 100vw / var(--game-aspect)); }
-#bar { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; align-items: center; padding: 8px 10px;
+  width: min(var(--w), var(--h) * var(--game-aspect)); height: min(var(--h), var(--w) / var(--game-aspect)); }
+/* a game played by touch: a finger on the stage is the game's alone (no scrolling, selecting or callout) */
+body[data-touch] #stage { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+/* the magnifier over the game's own panels moves and enlarges the picture from its corner (src/lupa.ts) */
+body[data-touch] #screen { transform-origin: 0 0; transition: transform 150ms; }
+@media (prefers-reduced-motion: reduce) { body[data-touch] #screen { transition: none; } }
+/* and it is played with the device on its side: held upright, the page asks for that over the whole stage */
+#rotate { display: none; }
+@media (orientation: portrait) {
+  body[data-touch] #rotate { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
+    font-size: 24px; line-height: 1.3; font-weight: 700; background: var(--night); }
+}
+/* The buttons over the picture (src/touch.ts).  Every length is in --u: 1px on a phone (a window 384px high), up to
+   1.4px in a larger window.  They keep to the edges, where the thumbs are, and out of the notch; at the foot they stay
+   above the game's own clock, teams and wind, and the top's middle is left to the game's sentence about the turn.
+   Only the buttons take fingers: between them a finger is on the picture. */
+#touch, #fsrow { --u: clamp(1px, 100vmin / 384, 1.4px); }
+#touch { position: absolute; inset: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  pointer-events: none; font-size: calc(15 * var(--u)); line-height: 1; font-weight: 700; }
+#touch[hidden], #t-fuse-row[hidden] { display: none; }
+#touch > * { position: absolute; opacity: 0.55; }
+#touch button, #t-cross { pointer-events: auto; touch-action: none; }
+#touch button, #t-cross span { display: grid; place-items: center; padding: 0; color: var(--text); background: var(--box);
+  border: calc(2 * var(--u)) solid var(--text); border-radius: calc(8 * var(--u)); white-space: nowrap; }
+#t-cross { left: calc(16 * var(--u)); bottom: calc(64 * var(--u)); width: calc(152 * var(--u)); height: calc(152 * var(--u)); }
+#t-cross span { position: absolute; width: calc(60 * var(--u)); height: calc(60 * var(--u)); border-radius: 50%; pointer-events: none; }
+#t-cross .left { left: 0; top: calc(46 * var(--u)); rotate: -90deg; }
+#t-cross .right { right: 0; top: calc(46 * var(--u)); rotate: 90deg; }
+#t-cross .up { left: calc(46 * var(--u)); top: 0; }
+#t-cross .down { left: calc(46 * var(--u)); bottom: 0; rotate: 180deg; }
+/* drawn, not a character: phones show some arrows as coloured pictures */
+#t-cross span::before { content: ""; width: calc(22 * var(--u)); height: calc(18 * var(--u)); background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+#touch :is(#t-fire, #t-jump, #t-flip) { border-radius: 50%; }
+#touch #t-fire { right: calc(24 * var(--u)); bottom: calc(88 * var(--u)); width: calc(92 * var(--u)); height: calc(92 * var(--u));
+  font-size: calc(21 * var(--u)); font-weight: 800; color: var(--gold-ink); background: var(--gold); opacity: 0.7; }
+#t-jump, #t-flip { width: calc(64 * var(--u)); height: calc(64 * var(--u)); font-size: calc(13 * var(--u)); }
+#t-jump { right: calc(124 * var(--u)); bottom: calc(64 * var(--u)); }
+#t-flip { right: calc(110 * var(--u)); bottom: calc(160 * var(--u)); }
+#t-weapons, #t-worm, #t-fuse, #t-menu { top: calc(10 * var(--u)); height: calc(44 * var(--u)); }
+#t-weapons { left: calc(12 * var(--u)); width: calc(88 * var(--u)); }
+#t-worm { left: calc(108 * var(--u)); width: calc(124 * var(--u)); }
+#t-fuse { right: calc(68 * var(--u)); width: calc(64 * var(--u)); }
+#t-menu { right: calc(12 * var(--u)); width: calc(48 * var(--u)); font-size: calc(22 * var(--u)); }
+#t-fuse-row { right: calc(12 * var(--u)); top: calc(62 * var(--u)); display: flex; gap: calc(6 * var(--u)); }
+#t-fuse-row button { width: calc(48 * var(--u)); height: calc(48 * var(--u)); font-size: calc(20 * var(--u)); }
+/* a while after the last touch; the first one brings them back at once */
+#touch.faded > * { opacity: 0.25; transition: opacity 0.4s; }
+#touch.faded #t-fire { opacity: 0.35; }
+/* under the magnifier only Close is there: left of the weapon panel, right of the game's menu (which is kept clear of
+   it).  It does not fade, being the way out */
+#touch #t-close { left: calc(12 * var(--u)); top: calc(10 * var(--u)); min-width: calc(88 * var(--u)); height: calc(44 * var(--u));
+  padding: 0 calc(12 * var(--u)); opacity: 0.85; }
+#touch[data-lupa="menu"] #t-close { left: auto; right: calc(12 * var(--u)); }
+#touch #t-close[hidden], #touch[data-lupa] > :not(#t-close) { display: none; }
+/* the page's own menu, over the whole stage: a finger beside its buttons does nothing in the game */
+#sheet { position: absolute; inset: 0; padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) max(12px, var(--safe-b)) max(12px, var(--safe-l));
+  display: grid; place-content: center; gap: 10px; background: rgb(0 0 0 / 0.6); }
+#sheet[hidden], #sheet button[hidden] { display: none; }
+#sheet button { min-height: 56px; min-width: 240px; padding: 8px 28px; font-size: 18px; font-weight: 700; color: var(--text); background: var(--box-solid);
+  border: 1px solid var(--edge-strong); border-radius: 8px; }
+#sheet #s-continue { color: var(--gold-ink); background: var(--gold); border-color: var(--gold); }
+/* The offer of full screen: at the top, in the room between Next worm and the fuse.  Held upright it is over #rotate, as
+   full screen also turns the picture on its side.  Not under the page's own menu, which has it too, nor over a panel. */
+#fsrow { position: absolute; top: calc(10px + var(--safe-t)); left: calc(236 * var(--u) + var(--safe-l)); right: calc(136 * var(--u) + var(--safe-r));
+  display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+@media (orientation: portrait) { #fsrow { left: var(--safe-l); right: var(--safe-r); } }
+#fsrow button { pointer-events: auto; min-width: 44px; height: 44px; padding: 0 14px; font-size: 15px; line-height: 1; font-weight: 700; white-space: nowrap;
+  color: var(--text); background: var(--box-solid); border: 1px solid var(--edge-strong); border-radius: 8px; }
+#fsrow #fsask { color: var(--gold-ink); background: var(--gold); border-color: var(--gold); }
+#fsrow #fsask-x { padding: 0; }
+#fsrow button[hidden], #touch[data-lupa] ~ #fsrow, #sheet:not([hidden]) ~ #fsrow { display: none; }
+#bar { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); display: flex; gap: 8px; align-items: center; padding: 8px 10px;
   background: var(--box-solid); border: 1px solid var(--edge); border-radius: 8px; font-size: 14px; }
 #bar[hidden] { display: none; }
 #bar button { padding: 6px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--edge); border-radius: 6px; }
 #bar button:hover { border-color: var(--edge-strong); }
 #fps { color: var(--dim); min-width: 52px; font-variant-numeric: tabular-nums; }
 
-dialog { width: min(960px, 94vw); background: var(--box-solid); color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 20px; }
+dialog { width: min(960px, 94vw); max-width: calc(100% - max(6px + 2em, 2 * var(--safe-l), 2 * var(--safe-r))); background: var(--box-solid); color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 20px; }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .actions { margin-top: 12px; text-align: right; }
 .actions button { padding: 7px 16px; color: var(--text); background: transparent; border: 1px solid var(--edge); border-radius: 6px; }
 .actions button:hover { border-color: var(--edge-strong); }
+/* the terrain's large picture in a low window (a phone on its side): all of it, with its name and Close */
+@media (max-height: 480px) { #terrain-large { width: auto; max-width: 100%; max-height: calc(100vh - 184px); max-height: calc(100dvh - 184px); margin: 0 auto; } }
 
 #water a { color: inherit; text-underline-offset: 3px; }
 #rights[hidden] { display: none; }
@@ -384,3 +495,23 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 #water .meet a, #water .support a { display: block; width: fit-content; margin-top: 10px; padding: 6px 16px; border: 1px solid rgb(234 247 245 / 0.6); border-radius: 999px;
   font-weight: 600; text-decoration: none; white-space: nowrap; }
 #water .meet a:hover, #water .support a:hover { background: rgb(234 247 245 / 0.14); border-color: #eaf7f5; }
+
+/* ---- the page under a finger: what is pressed is at least 44px either way, and a field's letters are 16px (Safari on a
+   phone enlarges the whole page at a touch of a smaller one).  With a mouse none of this holds.  The stage's own
+   buttons (#touch, #sheet, #fsrow) have their sizes above. */
+@media (pointer: coarse) {
+  /* (:where: what is larger by a rule of its own stays so) */
+  :where(#start :is(button, select, input[type="text"]), dialog button) { min-width: 44px; min-height: 44px; }
+  :where(#start) :is(select, input[type="text"]) { font-size: 16px; }
+  .esize { min-height: 44px; }
+  .langlist li { min-height: 44px; }
+  .team summary { padding: 12px 16px 12px 0; }
+  .team details { margin-top: 0; }
+  .worms { margin-top: 0; }
+  .echeck { min-height: 44px; }
+  .echeck input { width: 22px; height: 22px; }
+  #water .meet a, #water .support a { padding-block: 9px; }
+  /* the compared schemes are several windows long: Close stays in view at the foot */
+  #schemedlg { max-height: 92dvh; }
+  #schemedlg .actions { position: sticky; bottom: -20px; margin: 12px -20px -20px; padding: 10px 20px; background: var(--box-solid); border-top: 1px solid var(--edge); }
+}

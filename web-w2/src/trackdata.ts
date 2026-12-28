@@ -26,7 +26,11 @@ export function landKind(level: unknown): string {
 /** a rules or weapons file */
 export const fileKind = (path: unknown) => fileOfGame(path, /\.(opt|wep)$/i).replace(/^.*\//, '');
 
-export interface StartInfo { mode: Mode; round: number; players: number; host: boolean; loadSeconds: number; lang: string }
+export interface StartInfo {
+  mode: Mode; round: number; players: number; host: boolean; loadSeconds: number; lang: string;
+  /** played by touch, and the picture's size on an open terrain ('1040x480', or 'original': the game's own) */
+  touch: boolean; size: string;
+}
 export function startData(st: MenuState, i: StartInfo): TrackData {
   const m = st.match, cpus = m.teams.filter(t => t.control !== 'human'), d = st.display;
   return {
@@ -37,7 +41,7 @@ export function startData(st: MenuState, i: StartInfo): TrackData {
     teams: m.teams.length, worms: m.wormsPerTeam, energy: m.energy, turnTime: m.turnTime, roundTime: m.roundTime, roundsToWin: m.roundsToWin,
     terrain: landKind(st.level), rules: fileKind(st.rules), weapons: fileKind(st.weapons), music: yn(st.music),
     picture: d.screen, fullscreen: yn(d.fullscreen), smooth: yn(d.smooth), blood: yn(d.blood), fastCpu: yn(d.fastCpu),
-    loadSeconds: tenth(i.loadSeconds), lang: i.lang,
+    touch: yn(i.touch), size: i.size, loadSeconds: tenth(i.loadSeconds), lang: i.lang,
   };
 }
 

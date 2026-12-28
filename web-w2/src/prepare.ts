@@ -9,8 +9,8 @@ import { SAVE_DIR } from './game';
 import { blankGame, cleanSpeech, toStock, writeMatch } from './gamedat';
 import { applyScheme, parseOpt, parseWep, timesOf } from './scheme';
 import { parseStats, type RoundStats } from './stats';
-import { optionsIni, resolutionIni, sizesOf, type DisplayState } from './display';
-import { viewportPixels, type Level, type MenuState } from './menu';
+import { optionsIni, pictureSizes, resolutionIni, type DisplayState, type Sizes } from './display';
+import { viewportCss, viewportPixels, type Level, type MenuState } from './menu';
 import { tn, tx } from './i18n';
 import { landThemes } from './land';
 
@@ -221,10 +221,11 @@ export function removeRoomFile(log: (s: string) => void): void {
  *  '' for the folder's own Data/land.dat; `land`: a terrain file made in the page, written instead of `level`'s,
  *  which then only names it; `fromRoom`: `land` is a room's terrain that is none of one's own, removed after the
  *  round) and this machine's picture settings.  In a network match the game.dat and the level are the host's, and
- *  `display.fastCpu` too (how the computer plays must not differ).
+ *  `display.fastCpu` too (how the computer plays must not differ).  `touch`: the picture is sized for playing by
+ *  touch.  Returns the picture's size, null for the game's own 640x480.
  *  Throws with a sentence for the player, before anything is written, when the terrain is no terrain file or
  *  names a theme the game folder `m` lacks: the game would end while loading it, saying nothing. */
-export async function writeRound(m: Manifest, game: Uint8Array, level: string, display: DisplayState, log: (s: string) => void, land?: Uint8Array, fromRoom = false): Promise<void> {
+export async function writeRound(m: Manifest, game: Uint8Array, level: string, display: DisplayState, touch: boolean, log: (s: string) => void, land?: Uint8Array, fromRoom = false): Promise<Sizes | null> {
   await roomFileGone;                                    // a room's terrain being removed: before this round's
   const file = land ?? (level ? await fileOf(level) : undefined);
   if (file && !land && !(file[0] === 0x4c && file[1] === 0x4e && file[2] === 0x44 && file[3] === 0x1a)) throw new Error(tx('{0} is not a terrain file.', level));
@@ -239,18 +240,20 @@ export async function writeRound(m: Manifest, game: Uint8Array, level: string, d
   if (!(land && fromRoom)) roomFile = false;             // a room's terrain that was there is written over
   // the picture: the modules' settings (the save folder's files are read before the game folder's)
   const ascii = (t: string) => Uint8Array.from(t, ch => ch.charCodeAt(0));
-  const sizes = sizesOf(display.screen, ...viewportPixels());
+  const sizes = pictureSizes(display, touch, viewportCss(), viewportPixels());
   if (sizes) await writeSave('ReSolution.ini', ascii(resolutionIni(sizes, display.zoom))); else await removeSave('ReSolution.ini');
   await writeSave('ExtendedOptions.ini', ascii(optionsIni(display)));
   log(`[page] picture: ${sizes ? `${sizes.w}x${sizes.h}, a cavern ${sizes.cavernW}x${sizes.cavernH}, zooming ${display.zoom ? 'on' : 'off'}` : 'the original 640x480'}, background ${game[0xccf]}, blood ${display.blood ? 'on' : 'off'}, the computer ${display.fastCpu ? 'fast' : 'as it was'}`);
+  return sizes;
 }
 
 /** writes what the game is to play: one round of the match, `wins` being the rounds each team has won so far.
  *  `seed`: the random seed, for a network match (every machine's file must have the same); else one is drawn.
- *  `land`: the terrain file of one's own terrain the menu's level names (writeRound).
+ *  `land`: the terrain file of one's own terrain the menu's level names; `touch` and what it returns: writeRound's.
  *  Throws with a sentence for the player when it cannot. */
-export async function prepareMatch(m: Manifest, s: MenuState, log: (s: string) => void, wins: number[] = [], seed = crypto.getRandomValues(new Uint32Array(1))[0], land?: Uint8Array): Promise<void> {
-  await writeRound(m, await buildGame(m, s, wins, seed), s.level, s.display, log, land);
+export async function prepareMatch(m: Manifest, s: MenuState, touch: boolean, log: (s: string) => void, wins: number[] = [], seed = crypto.getRandomValues(new Uint32Array(1))[0], land?: Uint8Array): Promise<Sizes | null> {
+  const sizes = await writeRound(m, await buildGame(m, s, wins, seed), s.level, s.display, touch, log, land);
   if (s.match.net) log(`[page] a network match: ${s.match.net.players.map((p, i) => `${p.name}${i === s.match.net!.me ? ' (this machine)' : ''}`).join(', ')}; the room "${s.match.net.players[0].address ?? ''}", seed ${seed}`);
   log(`[page] match written:${s.match.teams.map(t => `${t.name} (${t.control}${s.match.net && t.control === 'human' ? ` of player ${t.player ?? 0}` : ''}${t.speech ? `, voices ${t.speech}` : ''})`).join(' v ')}, ${s.match.wormsPerTeam} worms of ${s.match.energy}, turns of ${s.match.turnTime} s, terrain ${s.level || 'the game folder\'s own'}, rules ${s.rules || 'the game.dat\'s'}, weapons ${s.weapons || 'the game.dat\'s'}`);
+  return sizes;
 }

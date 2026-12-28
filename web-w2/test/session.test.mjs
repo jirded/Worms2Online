@@ -77,6 +77,16 @@ test('a round stopped or left by its menu ends the match without a win', () => {
   assert.deepEqual([s.wins, s.round], [[0, 0], 1]);
 });
 
+test('a player dropped from the match is told so, and the round counts for nobody', () => {
+  const away = 'You were away for more than 20 seconds and dropped out of the match.', s = S.newSession(match(2));
+  // the game goes on without the others: it may end as not played out, as won by who was dropped, or with nothing
+  for (const r of [T.parseStats(stats([[50], [50]])), T.parseStats(stats([[50], [0]])), null]) {
+    const o = S.afterRound(s, r, true);
+    assert.deepEqual([o.kind, o.winner, o.text], ['abandoned', null, away]);
+  }
+  assert.deepEqual([s.wins, s.round], [[0, 0], 1]);
+});
+
 test('three teams: the score names them all', () => {
   const s = S.newSession(match(2, 3));
   S.afterRound(s, T.parseStats(stats([[0], [0], [3]])));

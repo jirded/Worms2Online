@@ -16,7 +16,9 @@ import { startGame, type RunningGame } from './game';
 import { flushTracks, track } from './track';
 import { endData, startData } from './trackdata';
 import { countLine, type Count } from './playing';
-import { mountMenu, LAST_TERRAIN } from './menu';
+import { coarsePointer, mountMenu, LAST_TERRAIN } from './menu';
+import { fullscreenStays, offersFullscreen, touchWanted, type Sizes } from './display';
+import { mountTouch, type TouchHandle } from './touch';
 import { mountLandscape, mountStars } from './landscape';
 import { renderRoster } from './roster';
 import { mountTerrain } from './terrain';
@@ -27,9 +29,9 @@ import { LAND_PREFIX, ROOM_LAND, keepMade, landProblem, landsForMenu, openLands,
 import { GEN, generate, PLACES_MIN } from './landgen';
 import { fileSum, NAME_MAX, ONLINE_MAX, packedBytes, unpackLand, type LandSource } from './landsrc';
 import { fromBase64, mountOnline, netMatch, toBase64, type Online, type Start } from './online';
-import { afterRound, newSession, score, type Outcome, type Session } from './session';
+import { afterRound, awayText, newSession, score, type Outcome, type Session } from './session';
 import type { RoundStats } from './stats';
-import { tracksOf } from './music';
+import { dropMusic, keepMusic, takeMusic, tracksOf } from './music';
 import { language, t, translatePage } from './i18n';
 import { mountLanguagePicker } from './langpick';
 import { mountMovies, moviesOf } from './movies';
@@ -55,6 +57,8 @@ function log(s: string) {
 /** whether the server takes the page's log lines: the local one does (it says so in /server.json), the public
  *  site's does not, and there no line leaves the browser (the log dialog still has them).  Not known yet: kept. */
 let serverLog: boolean | null = null;
+/** whether the server's relay knows a page's sign of life (/server.json too): an old one closes the link for it */
+let serverAlive = false;
 function flush() {
   flushTimer = 0;
   if (serverLog === false) { pending = []; return; }
@@ -63,8 +67,9 @@ function flush() {
   const body = pending.join('\n'); pending = [];
   void fetch('/log', { method: 'POST', body, keepalive: true }).catch(() => { /* no server log: the page's is enough */ });
 }
-void fetch('/server.json').then(r => r.ok ? r.json() : null).catch(() => null).then((s: { log?: boolean; contact?: string } | null) => {
+void fetch('/server.json').then(r => r.ok ? r.json() : null).catch(() => null).then((s: { log?: boolean; contact?: string; alive?: boolean } | null) => {
   serverLog = !!s?.log;
+  serverAlive = !!s?.alive;
   flush();
   // where rights holders write to, when the server names an address.  An address is a link to write to it;
   // anything else (one written out of a harvester's reach, like legal[at]worms.example) is shown as it is.
@@ -94,6 +99,15 @@ function problem(): string | null {
 }
 
 let game: RunningGame | null = null, module: WebAssembly.Module | null = null;
+/** the game that is being started or runs is played by touch: decided in run(), false when it is over */
+let touchNow = false;
+/** the same for the match: as its last round was started, until the match is over (setSession) */
+let touchMatch = false;
+/** the player has sent the offer of full screen away (#fsask-x): not shown again until the match is over */
+let fsDeclined = false;
+/** the touch layer of the game that runs (touch.ts); null when it is not played by touch */
+let touchLayer: TouchHandle | null = null;
+function setTouchLayer(l: TouchHandle | null) { touchLayer?.detach(); (window as any).__touch = touchLayer = l; }
 
 // ---- a match of several rounds: the game plays one round and ends; between rounds the start page shows who won
 // and Play is "Next round" (session.ts).  The menu cannot be changed while a match is on.
@@ -158,6 +172,7 @@ function refresh() {
   endBtn.hidden = !session || place === 'online' && !(inRoom && !guest);
   backBtn.disabled = busy || !!session;
   backBtn.textContent = v === 'new' ? t('← Back to the rooms') : t('← Back');
+  document.body.toggleAttribute('data-between', keepFullscreen() && session!.round > 1);     // the result and Play on a phone
   langPick.disable(busy || !!session || inRoom || place === 'lands' || place === 'editor');    // it loads the page anew
 }
 $('go-local').addEventListener('click', () => go('local'));
@@ -168,12 +183,17 @@ backBtn.addEventListener('click', () => { if (viewNow() === 'new') online?.show(
 function setSession(s: Session | null) {
   session = s;
   menu.lock(!!s);
+  if (!s) {                                              // the match is over, or abandoned, or its room was left
+    fsDeclined = false;
+    dropMusic();
+    if (touchMatch) { touchMatch = false; leaveFullscreen(); }
+  }
   refresh();
 }
-/** a round has ended with the game's own exit: count it and say what comes next */
-async function roundOver(): Promise<{ kind: Outcome['kind']; stats: RoundStats | null } | null> {
+/** a round has ended with the game's own exit: count it and say what comes next (`dropped`: session.ts afterRound) */
+async function roundOver(dropped: boolean): Promise<{ kind: Outcome['kind']; stats: RoundStats | null } | null> {
   if (!session) return null;
-  const r = await readRound(log), round = session.round, o = afterRound(session, r);
+  const r = await readRound(log), round = session.round, o = afterRound(session, r, dropped);
   log(`[page] round ${round}: ${o.text} ${score(session)}`);
   if (o.kind === 'round' || o.kind === 'draw') { showResult(t('round {0}', round), o.text, r); setSession(session); say(t('Ready for the next round.')); }
   else { showResult(o.kind === 'match' ? t('match over') : t('round {0}', round), o.text, r); setSession(null); say(o.kind === 'match' ? t('The match is over.') : t('The match was ended.')); }
@@ -464,11 +484,14 @@ function devNet(match: Match): { match: Match; seed: number } | null {
 /** The whole page full screen (the stage covers the viewport, so the game does).  Escape is asked for the page
  *  (the Keyboard Lock API, Chrome): a short press is then the game's own menu and only a long one ends full
  *  screen; without it the browser ends full screen at the first Escape.  Returns when the viewport has its new
- *  size.  Never throws: a refusal is logged and the game plays in the window. */
-async function enterFullscreen() {
+ *  size.  Never throws: a refusal is logged and the game plays in the window.  Played by touch (`touch`) the
+ *  screen is also turned on its side, and a browser without full screen (Safari on a phone) is no fault. */
+async function enterFullscreen(touch: boolean) {
+  if (touch && !document.documentElement.requestFullscreen) { log('[page] full screen: not in this browser'); return; }
   try {
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     try { await (navigator as any).keyboard?.lock?.(['Escape']); } catch { /* not there: Escape ends full screen */ }
+    if (touch) await holdSideways();
     let w = 0, h = 0;
     for (let i = 0; i < 30; i++) {
       await new Promise(r => requestAnimationFrame(r));
@@ -478,17 +501,66 @@ async function enterFullscreen() {
     log(`[page] full screen: the viewport is ${innerWidth}x${innerHeight}`);
   } catch (e) { log(`[page] full screen: ${e}`); }
 }
+/** whether full screen lasts now that a round is over: a match played by touch goes on */
+function keepFullscreen(): boolean { return fullscreenStays(touchMatch, !!session); }
+function leaveFullscreen() { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }
+/** The button over the picture that makes the page full screen (#fsask) as things are now: there while a game played by
+ *  touch is not (a guest's round starts without a tap, or full screen was refused or left). */
+const fsAsk = $<HTMLButtonElement>('fsask'), fsAskX = $<HTMLButtonElement>('fsask-x');
+function offerFullscreen() {
+  fsAsk.hidden = fsAskX.hidden = !offersFullscreen({ playing: touchNow && !!game, full: !!document.fullscreenElement, enabled: !!document.fullscreenEnabled, declined: fsDeclined });
+}
+document.addEventListener('fullscreenchange', offerFullscreen);
+/** full screen asked for over a game played by touch; the match may be over by the time the browser has done it */
+async function fullscreenInGame() {
+  await enterFullscreen(true);
+  if (!fullscreenStays(touchMatch, !!game || busy || !!session)) leaveFullscreen();
+  offerFullscreen();                                     // refused: offered again
+}
+fsAsk.addEventListener('click', () => {
+  fsAsk.hidden = fsAskX.hidden = true;
+  void fullscreenInGame();
+  canvas.focus({ preventScroll: true });
+});
+fsAskX.addEventListener('click', () => { fsDeclined = true; offerFullscreen(); canvas.focus({ preventScroll: true }); });
+/** Asks for the screen to stay on its side while the page is full screen (leaving that ends it).  Resolves when it
+ *  has turned, was refused (then #rotate asks the player), or has not answered for a while: Play does not wait
+ *  for it for ever.  The picture's size is the same upright (display.ts touchSizesOf). */
+async function holdSideways() {
+  const o = screen.orientation as (ScreenOrientation & { lock?(to: string): Promise<void> }) | undefined;
+  if (!o?.lock) { log('[page] the screen cannot be held sideways in this browser'); return; }
+  const ask = async () => { try { await o.lock!('landscape'); } catch (e) { log(`[page] the screen is not held sideways: ${e}`); } };
+  await Promise.race([ask(), new Promise(r => setTimeout(r, 2000))]);
+}
+/** Keeps the screen awake while a game is played by touch (nobody touches it during the others' turns).  The
+ *  browser takes that back when the page is hidden, so it is asked for again when the page is seen.  Returns how to
+ *  let the screen sleep again.  Never throws; what fails is logged once. */
+function keepAwake(): () => void {
+  if (!navigator.wakeLock) { log('[page] the screen cannot be kept awake in this browser'); return () => {}; }
+  let on = true, said = false, held: WakeLockSentinel | null = null;
+  const failed = (e: unknown) => { if (!said) log(`[page] the screen is not kept awake: ${e}`); said = true; };
+  const letGo = (l: WakeLockSentinel | null) => void l?.release().catch(failed);
+  const ask = () => {
+    if (document.hidden) return;
+    navigator.wakeLock.request('screen').then(l => { if (on) held = l; else letGo(l); }, failed);
+  };
+  document.addEventListener('visibilitychange', ask);
+  ask();
+  return () => { on = false; document.removeEventListener('visibilitychange', ask); letGo(held); };
+}
 
 /** Play: a match at this computer, or in a room of the lobby the host's word that everybody plays */
 async function play() {
   if (game || busy) return;
   if (place === 'online' && online?.inRoom() && !online.isHost()) {       // whoever joined: ready, or not after all
-    if (!session) online.setReady(!online.ready());
+    if (session) return;
+    if (!online.ready()) keepMusic();                    // the last tap before the round, which starts with a message
+    online.setReady(!online.ready());
     return;
   }
   const why = problem() ?? online?.problem() ?? menu.problem();
   if (why) { say(why, 'bad'); return; }
-  if (place === 'online') return hostStart();
+  if (place === 'online') { keepMusic(); return hostStart(); }            // the round comes back from the lobby, not in this tap
   await run(async folder => {
     // the menu as it is now (it may have changed since the click, while the game module came) is the round, its
     // terrain too; from here on the match locks it.  A copy: what the page changes in the menu later is not this.
@@ -502,7 +574,7 @@ async function play() {
       land = own;
     }
     const net = devNet(st.match);
-    await prepareMatch(folder, net ? { ...st, match: net.match } : st, log, session!.wins, net?.seed, land);
+    return prepareMatch(folder, net ? { ...st, match: net.match } : st, touchNow, log, session!.wins, net?.seed, land);
   }, q.has('net'));
 }
 
@@ -516,6 +588,7 @@ let settled: Promise<void> = Promise.resolve();
 let roundRefused: string | null = null;
 async function hostStart() {
   if (!online) return;
+  const failed = (why: string) => { leaveFullscreen(); say(why, 'bad'); busy = false; refresh(); afterGame(); };   // as in run
   busy = true; refresh();
   say(t('Setting up the match…'), 'busy');
   try {
@@ -529,15 +602,14 @@ async function hostStart() {
       if (why) throw new Error(why);
     }
     const s = session ?? newSession(st.match);
-    const game = await buildGame(folder, { ...st, match: netMatch(st.match, players, online.gameRoom()) }, s.wins, crypto.getRandomValues(new Uint32Array(1))[0]);
-    const round: Start = { game: toBase64(game), level: st.level, players: players.map(p => p.id), fastCpu: st.display.fastCpu, session: s };
+    const dat = await buildGame(folder, { ...st, match: netMatch(st.match, players, online.gameRoom()) }, s.wins, crypto.getRandomValues(new Uint32Array(1))[0]);
+    const round: Start = { game: toBase64(dat), level: st.level, players: players.map(p => p.id), fastCpu: st.display.fastCpu, session: s };
     if (own) { round.level = own.level; round.land = own.land; round.sum = own.sum; }
     online.start(round);
-    startTimer = window.setTimeout(() => { if (busy && !game) { busy = false; refresh(); say(t('The room did not answer. Try again.'), 'bad'); } }, 8000);
+    startTimer = window.setTimeout(() => { if (busy && !game) failed(t('The room did not answer. Try again.')); }, 8000);
   } catch (e) {
     log(`[page] ${e}`);
-    busy = false; refresh();
-    say(String(e instanceof Error ? e.message : e), 'bad');
+    failed(String(e instanceof Error ? e.message : e));
   }
 }
 /** What a room's round on one's own terrain (or the room's held) carries: the terrain's text as the room's state has
@@ -582,6 +654,7 @@ async function startRound(start: Start) {
       track('game-fail', { mode: 'online', stage: 'terrain', error: 'differs' });
       roundRefused = t('This terrain came out differently here: load the page again.');
       if (!game) { busy = false; refresh(); }
+      leaveFullscreen();
       say(roundRefused, 'bad');
       return;
     }
@@ -591,7 +664,7 @@ async function startRound(start: Start) {
   const fromRoom = land !== undefined && !keepMade(start.land!, null, stored);
   await run(async folder => {
     setSession(structuredClone(start.session));
-    await writeRound(folder, withMe(fromBase64(start.game), me), start.level, { ...menu.state().display, fastCpu: start.fastCpu }, log, land, fromRoom);
+    return writeRound(folder, withMe(fromBase64(start.game), me), start.level, { ...menu.state().display, fastCpu: start.fastCpu }, touchNow, log, land, fromRoom);
   }, true);
 }
 /** the host has ended the room's match, or the room is left: no round is coming */
@@ -606,18 +679,19 @@ function roomIdle() {
 }
 
 /** starts the game; `prepare` writes what it is to play into the save folder (it may throw a sentence for the
- *  player) */
-async function run(prepare: (folder: Manifest) => Promise<void>, network = false) {
+ *  player) and returns the picture's size (null: the game's own) */
+async function run(prepare: (folder: Manifest) => Promise<Sizes | null>, network = false) {
   if (game) return;
   busy = true; refresh();
   const mode = network ? 'online' : 'local', pressed = performance.now();
   let reached = 'module';                                  // how far the start came, for the statistics
-  // inside the click (when there was one): the sound may start
-  const audio = new AudioContext({ latencyHint: 'interactive' });
+  // inside the click (when there was one): the sound may start, and the music later (a room's round: keepMusic)
+  const audio = new AudioContext({ latencyHint: 'interactive' }), music = takeMusic();
+  const touch = touchNow = touchMatch = touchWanted(menu.state().display.touch, coarsePointer());
   try {
     // inside the click too: the page may go full screen.  First of all, because the picture's size is taken
     // from the viewport (prepareMatch), which is then the screen.
-    if (menu.state().display.fullscreen && !document.fullscreenElement) await enterFullscreen();
+    if ((touch || menu.state().display.fullscreen) && !document.fullscreenElement) await enterFullscreen(touch);
     if (!module) {
       say(t('Downloading the game module…'), 'busy');
       const url = q.get('wasm') ?? '/game.wasm';
@@ -629,7 +703,7 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
     reached = 'folder';
     const folder = await gameFolder();
     reached = 'match';
-    await prepare(folder);
+    const sizes = await prepare(folder);
     resultEl.hidden = true;
     say(t('Starting…'), 'busy');
     const env: Record<string, string> = {};
@@ -639,17 +713,25 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
     if (language() !== 'en' && await gameLanguage(folder, language(), log)) env.W2_LANG = language();
     canvas.classList.toggle('smooth', display.smooth);
     for (const e of q.getAll('env')) { const i = e.indexOf('='); if (i > 0) env[e.slice(0, i)] = e.slice(i + 1); }
+    if (touch) document.body.dataset.touch = '1';
     stage.hidden = false; start.hidden = true;
     reached = 'game';
+    let dropped = false;                                 // the relay took this page out of the match (it was away)
     const g = game = await startGame({
-      module, canvas, audio, env, log, network,
+      module, canvas, audio, music, env, log, network, touch,
+      alive: serverAlive, onDropped: () => { dropped = true; },
       tracks: tracksOf(folder.files.map(f => f.p)), musicVolume: menu.state().music / 100,
       onSize: (w, h) => { canvas.style.setProperty('--game-aspect', String(w / h)); log(`[page] the picture is ${w}x${h}`); },
     });
     (window as any).__game = g;
+    if (touch) setTouchLayer(mountTouch({ stage, canvas, input: g.input, onQuit: quitGame, onFullscreen: toggleFullscreen, log }));
+    offerFullscreen();
+    // the next round's music, unlocked by a touch in this one.  At the finger's lift: its landing is no gesture to a browser
+    if (touch) stage.addEventListener('touchend', keepMusic);
     // the match as it is played: the menu's, which the match locks (in a room the host's, which a guest's menu shows)
     const played = structuredClone(menu.state()), me = online?.me() ?? 0, host = !!online?.isHost(), began = performance.now(), fps: number[] = [];
-    track('game-start', startData(played, { mode, round: session?.round ?? 1, players: online?.players().length ?? 0, host, loadSeconds: (began - pressed) / 1000, lang: language() }));
+    track('game-start', startData(played, { mode, round: session?.round ?? 1, players: online?.players().length ?? 0, host, loadSeconds: (began - pressed) / 1000, lang: language(),
+      touch, size: sizes ? `${sizes.w}x${sizes.h}` : 'original' }));
     // the frame rate now and then, while the page is looked at (a hidden one shows no frames)
     const sampling = setInterval(() => { if (!document.hidden && performance.now() - began > 10000) fps.push(g.fps()); if (fps.length > 1000) fps.shift(); }, 5000);
     // the page closed in the middle of the game
@@ -659,23 +741,32 @@ async function run(prepare: (folder: Manifest) => Promise<void>, network = false
     say(t('Running.'), 'busy');
     let settle!: () => void;
     settled = new Promise(r => { settle = r; });
+    const letSleep = touch ? keepAwake() : null;
     void g.exited.then(code => {
       game = null; (window as any).__game = null;
+      setTouchLayer(null);
+      stage.removeEventListener('touchend', keepMusic);
       online?.playing(null);
       clearInterval(sampling); window.removeEventListener('pagehide', leaving);
       const seconds = (performance.now() - began) / 1000;
+      letSleep?.();
       stage.hidden = true; start.hidden = false; bar.hidden = true;
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      touchNow = false; delete document.body.dataset.touch;
+      offerFullscreen();
+      if (!keepFullscreen()) leaveFullscreen();          // else when the match is over (setSession)
       say(code === 0 ? t('The game ended.') : code === -1 ? t('The game was stopped.') : t('The game ended with code {0}.', code), code > 0 ? 'bad' : 'idle');
-      void (code === 0 ? roundOver() : Promise.resolve(setSession(null)).then(() => null)).catch(e => { log(`[page] ${e}`); setSession(null); return null; })
+      void (code === 0 ? roundOver(dropped) : Promise.resolve(setSession(null)).then(() => null)).catch(e => { log(`[page] ${e}`); setSession(null); return null; })
         .then(r => track('game-end', endData({ mode, code, kind: r?.kind ?? null, stats: r?.stats ?? null, teams: played.match.teams, me, host, seconds, fps })))
-        .finally(() => { busy = false; refresh(); afterGame(); if (!playBtn.disabled) playBtn.focus(); flush(); settle(); });
+        .finally(() => { busy = false; refresh(); afterGame(); if (dropped) say(awayText(), 'bad'); if (!playBtn.disabled) playBtn.focus(); if (keepFullscreen()) resultEl.scrollIntoView({ block: 'start' }); flush(); settle(); });
     });
   } catch (e) {
     log(`[page] ${e}`);
     track('game-fail', { mode, stage: reached, error: e instanceof Error ? e.name : typeof e });   // not its sentence: it may name a terrain
     game = null; stage.hidden = true; start.hidden = false;
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    setTouchLayer(null);
+    touchNow = false; delete document.body.dataset.touch;
+    offerFullscreen();
+    leaveFullscreen();
     void audio.close().catch(() => {});
     if (session && session.round === 1 && !session.wins.some(w => w)) setSession(null);   // a match that never began
     say(String(e instanceof Error ? e.message : e), 'bad');
@@ -725,11 +816,15 @@ window.addEventListener('keydown', e => {
   bar.hidden = !bar.hidden;
   if (bar.hidden) canvas.focus(); else game.releasePointer();
 }, true);
-$('full').addEventListener('click', () => {
-  if (document.fullscreenElement) void document.exitFullscreen(); else void stage.requestFullscreen().catch(e => log(`[page] full screen: ${e}`));
+/** the bar's button and the touch menu's.  Played by touch the page itself goes full screen, as at Play: held sideways, and
+ *  still full screen between the rounds, when the stage is hidden */
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen(); else if (touchNow) void fullscreenInGame(); else void stage.requestFullscreen().catch(e => log(`[page] full screen: ${e}`));
   canvas.focus();
-});
-$('quit').addEventListener('click', () => { bar.hidden = true; say(t('Closing the game…'), 'busy'); void game?.quit(); });
+}
+function quitGame() { bar.hidden = true; say(t('Closing the game…'), 'busy'); void game?.quit(); }
+$('full').addEventListener('click', toggleFullscreen);
+$('quit').addEventListener('click', quitGame);
 
 ready();
 void gameFolder().catch(e => { log(`[page] ${e}`); track('load-fail', { error: e instanceof Error ? e.name : typeof e }); say(String(e instanceof Error ? e.message : e), 'bad'); });
@@ -746,4 +841,4 @@ if (document.readyState === 'complete') flushTracks(); else window.addEventListe
 (window as any).__shell = { play, log, lines, menu, online, movies, go, view: viewNow, editor,
   lands: { store: lands, refresh: refreshLands, view: landList, themes: () => folder ? themesOf(folder.m).map(x => x.name) : [], waters: () => folder ? watersOf(folder.m) : [],
            made: (text?: string) => text === undefined ? generated.size : generated.has(text) },   // the memo of terrains made: how many, or whether this one
-  state: () => ({ running: !!game, status: status.textContent, session, result: resultEl.hidden ? null : `${$('result-title').textContent}: ${$('result-text').textContent} ${$('result-score').textContent}` }) };
+  state: () => ({ running: !!game, touch: touchNow, status: status.textContent, session, result: resultEl.hidden ? null : `${$('result-title').textContent}: ${$('result-text').textContent} ${$('result-score').textContent}` }) };

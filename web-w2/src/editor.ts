@@ -12,6 +12,7 @@ import { LAND_W, LAND_H, SHAPE_BYTES, PLACES_MIN, placesOf, shapeSeed, type Them
 import { cleanName, NAME_MAX, ONLINE_MAX, packedBytes, packLand, type LandSource } from './landsrc';
 import { landProblem, type LandStore, type StoredLand } from './lands';
 import { mountEditCanvas, type Tool } from './editcanvas';
+import { coarsePointer } from './menu';
 import { t } from './i18n';
 import { track } from './track';
 
@@ -123,7 +124,8 @@ export function mountEditor(root: HTMLElement, h: EditorHost): Editor {
   const msg = el('p', 'note emsg');
   only.hidden = true;
   msg.setAttribute('aria-live', 'polite');
-  const hint = el('p', 'note ehint', t('Left mouse button: the chosen tool. Right button: erase (with Fill, empty the ground under the pointer).'));
+  const hint = el('p', 'note ehint', coarsePointer() ? t('Draw with a finger: Brush adds ground, Eraser takes it away, Fill fills a closed space.')
+    : t('Left mouse button: the chosen tool. Right button: erase (with Fill, empty the ground under the pointer).'));
   root.replaceChildren(head, fields, bar, box, line, only, msg, hint);
 
   // leaving with changes not saved asks first
