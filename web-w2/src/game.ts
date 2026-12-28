@@ -102,8 +102,9 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
       cfg: {
         args: ['worms2', '/data/worms2.exe'],
         // NFSU2_QUIT_GRACE: if the game's window ignores WM_CLOSE, the runtime ends the game itself after this
-        // many seconds, once the save files are closed (runtime/lifecycle.c)
-        env: { HOME: '/save', NFSU2_SAVEDIR: '/save', NFSU2_READONLY_DATA: '1', NFSU2_QUIT_GRACE: '2', ...o.env },
+        // many seconds, once the save files are closed (runtime/lifecycle.c).  Worms 2 never answers WM_CLOSE in a
+        // round, so the wait is only time the player looks at "Closing the game…": it was 2 s.
+        env: { HOME: '/save', NFSU2_SAVEDIR: '/save', NFSU2_READONLY_DATA: '1', NFSU2_QUIT_GRACE: '0.3', ...o.env },
         dataBase: '/data/', manifestUrl: '/data-manifest', saveDir: SAVE_DIR,
       },
       onLog: (s, fd, tid) => log(`[${tid}${fd === 2 ? '!' : ''}] ${s}`),

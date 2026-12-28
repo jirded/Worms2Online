@@ -447,7 +447,7 @@ body[data-touch] #screen { transform-origin: 0 0; transition: transform 150ms; }
 #t-weapons, #t-worm, #t-fuse, #t-menu { top: calc(10 * var(--u)); height: calc(44 * var(--u)); }
 #t-weapons { left: calc(12 * var(--u)); width: calc(88 * var(--u)); }
 #t-worm { left: calc(108 * var(--u)); width: calc(124 * var(--u)); }
-#t-fuse { right: calc(68 * var(--u)); width: calc(64 * var(--u)); }
+#t-fuse { right: calc(68 * var(--u)); width: calc(96 * var(--u)); }
 #t-menu { right: calc(12 * var(--u)); width: calc(48 * var(--u)); font-size: calc(22 * var(--u)); }
 #t-fuse-row { right: calc(12 * var(--u)); top: calc(62 * var(--u)); display: flex; gap: calc(6 * var(--u)); }
 #t-fuse-row button { width: calc(48 * var(--u)); height: calc(48 * var(--u)); font-size: calc(20 * var(--u)); }
