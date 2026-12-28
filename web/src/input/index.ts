@@ -291,6 +291,7 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
   let buttons = 0, wheelAcc = 0;
   let lockX = 0, lockY = 0;         // the pointer's place while it is locked: where it was, plus every move since
   let byX = 0, byY = 0;             // the page's own travel (mouseBy), on top of the pointer's place
+  const part: [number, number] = [0, 0];   // mouseBy's travel that is no whole pixel yet
   const place = (): [number, number] => [Math.round((lockX + byX) * 65536), Math.round((lockY + byY) * 65536)];
   function pos(e: MouseEvent): [number, number] {
     const rc = element.getBoundingClientRect();
@@ -527,11 +528,23 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
       if (!sent) push(IEV_MOUSE_MOVE, 0, 0, 0, [], ...place());   // the first position is no travel to the game
       if (!sent) return;                                          // the ring is full
       const [w, ht] = pictureSize();
-      byX += dx / w; byY += dy / ht;
-      // The game takes whole pixels and keeps the rest for later; a position is in 1/65536 of the picture, so a
-      // travel of 1 rounded down would be 0.996 of a pixel: none.  So it is rounded the way the mouse moves.
+      // The game is given whole pixels only, and the parts of a pixel wait here (`part`) until they make one.  The
+      // runtime keeps a rest of its own and takes what is whole in it, towards zero: with half a pixel left there by
+      // a finger's drag, one pixel forth and one back were both nothing, and 100 were 99 (seen on a phone: the weapon
+      // panel, asked by a pixel of travel whether it is open, read as closed).  A whole travel must arrive whole.
+      const whole = (d: number, i: 0 | 1) => {
+        const n = Math.trunc(d);
+        part[i] += d - n;
+        const more = Math.trunc(part[i]);
+        part[i] -= more;
+        return n + more;
+      };
+      const nx = whole(dx, 0), ny = whole(dy, 1);
+      byX += nx / w; byY += ny / ht;
+      // A position is in 1/65536 of the picture, so a travel of 1 rounded down would be 0.996 of a pixel: none.  So it
+      // is rounded the way the mouse moves.
       const to = (at: number, d: number, was: number) => (d > 0 ? Math.ceil(at * 65536) : d < 0 ? Math.floor(at * 65536) : was);
-      push(IEV_MOUSE_MOVE, 0, 0, 0, [], to(lockX + byX, dx, sent[0]), to(lockY + byY, dy, sent[1]));
+      if (nx || ny) push(IEV_MOUSE_MOVE, 0, 0, 0, [], to(lockX + byX, nx, sent[0]), to(lockY + byY, ny, sent[1]));
     },
     mouseButton(button, down) { if (!detached) push(down ? IEV_MOUSE_DOWN : IEV_MOUSE_UP, 0, 0, 0, [], button); },
     wheel(notches) {

@@ -67,7 +67,7 @@ async function attach(t, w, h, opts = {}) {
 }
 const near = (got, want) => assert.ok(Math.abs(got - want) <= 1, `${got}, not ${want}`);
 
-for (const [w, h] of [[1280, 666], [844, 480], [1040, 480], [854, 640], [1920, 1080], [901, 517]]) {
+for (const [w, h] of [[1280, 666], [844, 480], [1040, 480], [1066, 480], [1068, 480], [854, 640], [1920, 1080], [901, 517]]) {
   test(`mouseBy moves by exactly the pixels asked for, ${w}x${h}`, async t => {
     const g = await attach(t, w, h);
     const by = (dx, dy) => { g.input.mouseBy(dx, dy); const m = g.taken(); assert.deepEqual([m.dx, m.dy], [dx, dy]); };
@@ -79,6 +79,28 @@ for (const [w, h] of [[1280, 666], [844, 480], [1040, 480], [854, 640], [1920, 1
     }
   });
 }
+
+for (const [w, h] of [[1066, 480], [1298, 480], [1040, 480]]) for (const part of [0.5, -0.5, 0.37, 0.99]) {
+  // seen on a phone: after the camera was dragged by a finger (travel in parts of a pixel), a pixel there and back
+  // moved nothing and 100 gave 99: the weapon panel was taken for closed, and closed by the second click
+  test(`after travel of ${part} of a pixel, whole pixels still arrive whole, ${w}x${h}`, async t => {
+    const g = await attach(t, w, h);
+    g.input.mouseBy(part, -part); g.taken();
+    const by = (dx, dy) => { g.input.mouseBy(dx, dy); const m = g.taken(); assert.deepEqual([m.dx, m.dy], [dx, dy], `by ${dx},${dy}`); };
+    for (const [dx, dy] of [[1, 0], [-1, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [100, 0], [-50, -50], [-1, 0], [1, 0]]) by(dx, dy);
+    for (let i = 0; i < 10; i++) by(1, 0);
+    for (let i = 0; i < 10; i++) by(-1, 0);
+  });
+}
+
+test('travel in parts of a pixel adds up: nothing is lost and nothing comes twice', async t => {
+  const g = await attach(t, 1066, 480);
+  let dx = 0, dy = 0;
+  for (let i = 0; i < 400; i++) { g.input.mouseBy(0.3, -0.7); const m = g.taken(); dx += m.dx; dy += m.dy; }
+  assert.ok(Math.abs(dx - 120) <= 1 && Math.abs(dy + 280) <= 1, `${dx},${dy}`);   // 400 times 0.3 and -0.7, but for the last part of a pixel
+  for (let i = 0; i < 400; i++) { g.input.mouseBy(-0.3, 0.7); const m = g.taken(); dx += m.dx; dy += m.dy; }
+  assert.ok(Math.abs(dx) <= 1 && Math.abs(dy) <= 1, `${dx},${dy}`);
+});
 
 test('a real mouse and mouseBy do not undo each other, the pointer free or locked', async t => {
   const g = await attach(t, 1280, 640);
