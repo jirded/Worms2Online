@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTs } from './load-ts.mjs';
 
-const { panelRect, menuArea, inRect, lupaView, MENU_ROWS, SURE_YES, SURE_NO, sureAnswer } = await loadTs('web-w2/src/lupa.ts');
+const { panelRect, menuArea, inRect, lupaView, MENU_ROWS, SURE_YES, SURE_NO, sureAnswer, weaponsHeight, WEAPONS_H } = await loadTs('web-w2/src/lupa.ts');
 
 const PHONE = { game: [1040, 480], box: { x: 0, y: 0, w: 832, h: 384 }, view: [832, 384] };
 const TABLET = { game: [864, 648], box: { x: 0, y: 0, w: 1080, h: 810 }, view: [1080, 810] };
@@ -21,6 +21,7 @@ function fits(s, [w, h], margin = 8) {
 
 test('the panels are where the game draws them', () => {
   assert.deepEqual(panelRect('weapons', 1280, 666), { x: 1120, y: 362, w: 151, h: 283 });
+  assert.deepEqual(panelRect('weapons', 1280, 666, 196), { x: 1120, y: 449, w: 151, h: 196 });   // six rows: it stands on its lower edge
   assert.deepEqual(panelRect('menu', 1280, 666), { x: 10, y: 212, w: 339, h: 114 });
   assert.deepEqual(panelRect('sure', 1280, 666), { x: 83, y: 335, w: 192, h: 44 });
   assert.deepEqual(menuArea(1280, 666), { x: 10, y: 212, w: 339, h: 167 });
@@ -76,4 +77,9 @@ test('no more than three times, and never smaller than it is', () => {
   const small = { x: 100, y: 100, w: 20, h: 20 }, large = { x: 0, y: 0, w: 1040, h: 480 };
   assert.equal(lupaView(small, PHONE.game, PHONE.box, PHONE.view).scale, 3);
   assert.equal(lupaView(large, PHONE.game, PHONE.box, [400, 200]).scale, 1);
+});
+
+test('the heights a weapon panel can have: 22 pixels and 29 a row', () => {
+  for (const h of [51, 196, 254, WEAPONS_H, 399]) assert.ok(weaponsHeight(h), `${h}`);
+  for (const h of [0, 22, 141, 200, 282, 284, 428]) assert.ok(!weaponsHeight(h), `${h}`);
 });

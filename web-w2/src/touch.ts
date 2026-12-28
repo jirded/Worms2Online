@@ -26,7 +26,7 @@
 //
 // What takes several frames is one operation; they run one after another, as each needs the mouse for itself.
 import type { GameView, InputHandle } from '../../web/src/input/index';
-import { inRect, lupaView, menuArea, MENU_ROWS, panelRect, sureAnswer, SURE_YES, type Panel, type Rect } from './lupa';
+import { inRect, lupaView, menuArea, MENU_ROWS, panelRect, sureAnswer, SURE_YES, weaponsHeight, WEAPONS_H, type Panel, type Rect } from './lupa';
 import { createGestures, legs, viewTravel, type Act } from './touchgest';
 import { createHeld, crossKey, FUSE_KEYS, TOUCH_KEYS } from './touchmap';
 
@@ -93,6 +93,7 @@ export function mountTouch(o: TouchOptions): TouchHandle {
   const { stage, canvas, input, log } = o;
   const gestures = createGestures();
   let lupa: Panel | null = null;    // the panel under the magnifier ('sure': the menu's question)
+  let weaponsH = WEAPONS_H;         // the weapon panel's height as it was when it opened last (measureWeapons)
   const life = new AbortController();                      // ends with the layer, and every wait with it
   const taken = () => mouseTaken(input, life.signal);
   /** Waits until view() shows the effect of what was sent.  False: it had none, though the game has shown frames enough
@@ -244,7 +245,7 @@ export function mountTouch(o: TouchOptions): TouchHandle {
     if (!lupa) return;
     const room = layer.getBoundingClientRect(), right = lupa === 'weapons' ? room.right : closeButton.getBoundingClientRect().left;
     const box = { x: canvas.offsetLeft - room.left, y: canvas.offsetTop - room.top, w: canvas.offsetWidth, h: canvas.offsetHeight };
-    const v = lupaView(lupa === 'weapons' ? panelRect(lupa, ...picture()) : menuArea(...picture()), picture(), box, [right - room.left, room.height]);
+    const v = lupaView(lupa === 'weapons' ? panelRect(lupa, ...picture(), weaponsH) : menuArea(...picture()), picture(), box, [right - room.left, room.height]);
     canvas.style.transform = `translate(${v.dx}px, ${v.dy}px) scale(${v.scale})`;
   }
   function lupaOn(p: 'weapons' | 'menu') {
@@ -304,11 +305,31 @@ export function mountTouch(o: TouchOptions): TouchHandle {
     for (const _ of legs([r.w, r.h], picture())) { input.mouseBy(-2000, -2000); await taken(); }
   }
 
+  /** The weapon panel's height, measured: the game leaves out a row that has no weapon, and the panel stands on its
+   *  lower edge.  Its cursor, sent far down, stops at that edge (and is then put back); a height the panel cannot
+   *  have is not believed */
+  async function measureWeapons() {
+    const was = input.view(), start = was?.panelY;
+    input.mouseBy(0, 2000);
+    await effect(v => v.panelY !== start);                 // none when the cursor was at the edge already
+    let y = input.view()?.panelY ?? -1;
+    for (let i = 0; i < 6; i++) {                          // a travel is half a picture at most: until it stands
+      input.mouseBy(0, 2000);
+      await taken();
+      const now = input.view()?.panelY ?? -1;
+      if (now === y) break;
+      y = now;
+    }
+    if (weaponsHeight(y)) weaponsH = y;
+    else log(`[touch] the weapon panel's cursor stops at ${y}: no height of a panel; taken as ${weaponsH}`);
+    // back where it was: at the foot it would light the last row's weapon up (Surrender, in most schemes)
+    if (was) await bring(v => [v.panelX, v.panelY], [was.panelX, was.panelY], 0);
+  }
   async function openWeapons() {
     if (lupa) return;
     for (let i = 0; i < 2; i++) {                          // the first click may have closed a panel that was open
       await rightClick();
-      if (await weaponsOpen()) { lupaOn('weapons'); return; }
+      if (await weaponsOpen()) { await measureWeapons(); lupaOn('weapons'); return; }
     }
     log('[touch] the weapon panel does not open now');
   }
@@ -339,7 +360,7 @@ export function mountTouch(o: TouchOptions): TouchHandle {
   /** a tap at a pixel of the picture under the magnifier: a click in the panel, or beside it the panel's end */
   async function tapUnder(x: number, y: number) {
     if (!lupa) return;                                     // the tap before this one has closed it
-    const r = panelRect(lupa, ...picture()), way: [number, number] = [Math.floor(x - r.x), Math.floor(y - r.y)];
+    const r = panelRect(lupa, ...picture(), weaponsH), way: [number, number] = [Math.floor(x - r.x), Math.floor(y - r.y)];
     if (!inRect(lupa === 'weapons' ? r : menuArea(...picture()), x, y)) await closePanel();
     else if (lupa === 'weapons') await pick(way);
     else if (lupa === 'sure') await answer(r, sureAnswer(...way));

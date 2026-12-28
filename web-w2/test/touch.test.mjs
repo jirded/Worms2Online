@@ -56,7 +56,7 @@ function mount(t, { view = {}, asleep = false, late = 0, raf, size, follows = tr
   const under = Array.from({ length: late }, () => [0, 0]);          // the travel on its way
   /** the game's panels: which is open, whether the weapon panel can open now, whether the menu can, and the left
    *  clicks as the game got them: [the panel, the cursor in it] */
-  const game = { camera: [0, 0], panel: null, weapons: true, menu: true, hits: [], over: false, quit: false, stalled: false };
+  const game = { camera: [0, 0], panel: null, weapons: true, menu: true, hits: [], over: false, quit: false, stalled: false, weaponsH: 283 };
   const pressed = [], at = { weapons: [40, 60], menu: [170, 57], sure: [96, 22] };
   Object.assign(v, { panelX: view.panelX ?? 40, panelY: view.panelY ?? 60 });
   function open(panel) { game.panel = panel; v.menu = panel === 'menu'; }
@@ -97,8 +97,9 @@ function mount(t, { view = {}, asleep = false, late = 0, raf, size, follows = tr
     const most = (d, half) => Math.max(-half, Math.min(half - 1, d));
     const [dx, dy] = [most(now[0], canvas.width / 2), most(now[1], canvas.height / 2)];
     if (game.panel) {
-      const box = panelRect(game.panel, canvas.width, canvas.height), c = at[game.panel];
-      c[0] = Math.max(0, Math.min(box.w - 1, c[0] + dx)); c[1] = Math.max(0, Math.min(box.h - 1, c[1] + dy));
+      const box = panelRect(game.panel, canvas.width, canvas.height, game.weaponsH), c = at[game.panel];
+      const edge = game.panel === 'weapons' ? 0 : 1;        // the weapon panel's cursor goes as far as its size (measured: 151, 283)
+      c[0] = Math.max(0, Math.min(box.w - edge, c[0] + dx)); c[1] = Math.max(0, Math.min(box.h - edge, c[1] + dy));
       if (game.panel === 'weapons') [v.panelX, v.panelY] = c;
     } else if (dx || dy) aim(dx, dy);
     pressed.splice(0).forEach(press);
@@ -124,7 +125,7 @@ function mount(t, { view = {}, asleep = false, late = 0, raf, size, follows = tr
   const push = name => { button(name, 'pointerdown', 8); button(name, 'pointerup', 8); };
   const click = name => stage.parts[name].dispatchEvent(new Event('click'));
   /** a tap on a pixel of one of the game's panels */
-  const tapIn = (panel, x, y) => { const r = panelRect(panel, canvas.width, canvas.height); tap(r.x + x + 0.5, r.y + y + 0.5); };
+  const tapIn = (panel, x, y) => { const r = panelRect(panel, canvas.width, canvas.height, game.weaponsH); tap(r.x + x + 0.5, r.y + y + 0.5); };
   return { game, open, logs, push, click, tapIn, v, input, sent, clicks, frames, keys, canvas, stage, parts: stage.parts, doc, win, touch, on, finger, button, tap, hide: () => { shown = false; } };
 }
 const rest = (ms = 150) => new Promise(r => setTimeout(r, ms));
@@ -456,6 +457,30 @@ test('Weapons opens the panel and enlarges it in the middle; only Close is there
   assert.equal(g.lefts(), 0);
 });
 
+for (const rows of [6, 8, 9, 11]) {
+  test(`a weapon panel of ${rows} rows (the game leaves out a row with no weapon): it is measured, enlarged and hit where it is`, async t => {
+    const g = lupaMount(t, { size: [1040, 480] }), h = 22 + 29 * rows;
+    g.game.weaponsH = h;
+    g.push('t-weapons'); await g.pass();
+    assert.deepEqual(g.now(), ['weapons', 'weapons']);
+    const c = g.canvas.getBoundingClientRect(), r = panelRect('weapons', 1040, 480, h), k = c.height / 480;
+    assert.ok(Math.abs(c.top + (r.y + r.h / 2) * k - 176.5) < 0.01, 'the panel as it is stands in the middle');
+    g.tapIn('weapons', 46, 22 + 29 * (rows - 1) + 10); await g.pass();          // its last row
+    assert.deepEqual(g.game.hits, [['weapons', 46, 22 + 29 * (rows - 1) + 10]]);
+    g.push('t-weapons'); await g.pass();
+    g.tapIn('weapons', 46, 30); await g.pass();                                  // and its first
+    assert.deepEqual(g.game.hits.slice(1), [['weapons', 46, 30]]);
+  });
+}
+
+test('a cursor that stops where no panel ends is not believed: the height stays', async t => {
+  const g = lupaMount(t, { size: [1040, 480] });
+  g.game.weaponsH = 200;                                                         // no 22 + 29 n
+  g.push('t-weapons'); await g.pass();
+  assert.deepEqual(g.now(), ['weapons', 'weapons']);
+  assert.ok(g.logs.some(l => /no height of a panel/.test(l)));
+});
+
 test('a key pressed while the panel is opening is let go when it is there', async t => {
   const g = lupaMount(t);
   g.push('t-weapons');
@@ -747,7 +772,7 @@ for (const late of [0, 1, 2, 3]) {
   test(`travel that shows ${late} frames late: the panel is seen open, the pick is exact, Close closes, and so in the menu`, async t => {
     const g = lupaMount(t, { late, size: [1040, 480] });
     g.push('t-weapons'); await g.pass(6000);                 // several looks whether it is open
-    assert.deepEqual([g.now(), g.v.panelX, g.v.panelY], [['weapons', 'weapons'], 40, 60]);
+    assert.deepEqual([g.now(), g.v.panelX, g.v.panelY], [['weapons', 'weapons'], 40, 60]);   // measured (its cursor went to the foot) and put back
     g.tapIn('weapons', 110, 280); await g.pass();
     assert.deepEqual([g.now(), g.game.hits], [[null, null], [['weapons', 110, 280]]]);
     g.push('t-weapons'); await g.pass();

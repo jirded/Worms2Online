@@ -2,7 +2,9 @@
 // onto them.  Here is where they are and how the picture has to be moved: plain arithmetic, tested alone.
 //
 // The places were measured in the running game and are in the picture's own pixels: W2-Plus's zoom leaves the panels
-// alone, and their size is the same in every picture.
+// alone, and their size is the same in every picture.  But the weapon panel has a row less for every class of
+// weapons that has none (a scheme without them, or the last one used up) and stands on its lower edge: its height is
+// 22 pixels and 29 for each row, and touch.ts measures it each time the panel opens.
 
 export interface Rect { x: number; y: number; w: number; h: number }
 /** the weapon panel, the game's menu (Escape), and the "Are You Sure?" that each of its rows asks, under it */
@@ -18,9 +20,13 @@ export function sureAnswer(x: number, y: number): [number, number] | null {
   return y < 22 || y >= 44 || x < 0 || x >= 192 ? null : x < 96 ? SURE_YES : SURE_NO;
 }
 
-export function panelRect(p: Panel, gameW: number, gameH: number): Rect {
+/** the weapon panel's height with all nine rows of the usual schemes, and whether a height is one the panel can have */
+export const WEAPONS_H = 283;
+export const weaponsHeight = (h: number) => h >= 22 + 29 && h <= 22 + 29 * 13 && (h - 22) % 29 === 0;
+
+export function panelRect(p: Panel, gameW: number, gameH: number, weaponsH = WEAPONS_H): Rect {
   const middle = Math.floor(gameH / 2);
-  if (p === 'weapons') return { x: gameW - 9 - 151, y: gameH - 21 - 283, w: 151, h: 283 };
+  if (p === 'weapons') return { x: gameW - 9 - 151, y: gameH - 21 - weaponsH, w: 151, h: weaponsH };
   return p === 'menu' ? { x: 10, y: middle - 121, w: 339, h: 114 } : { x: 83, y: middle + 2, w: 192, h: 44 };
 }
 /** the menu and its question together: the magnifier does not move between the two */
