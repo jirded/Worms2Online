@@ -136,3 +136,34 @@ for (const fingers of [undefined, 'mouse', 'none']) {
     assert.deepEqual(g.taken().events, [[P.IEV_MOUSE_DOWN, 0]]);
   });
 }
+
+/** the input attached to a mailbox of the given magic, version and owner of its event ring; what it logged */
+async function attachTo(t, { magic = P.INPUT_MAGIC, version = P.INPUT_VERSION, owner = 0 }, opts = {}) {
+  const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }), ptr = 64, lines = [];
+  const mb = new Int32Array(memory.buffer, ptr, P.IM_HDR_WORDS);
+  mb[P.IM_MAGIC] = magic; mb[P.IM_VERSION] = version; mb[P.IM_ATTACHED] = owner;
+  const input = attachInput({ registered: async () => ({ ptr }), memory }, new FakeCanvas(640, 480), { log: s => lines.push(s), gamepads: false, ...opts });
+  t.after(() => input.detach());
+  await new Promise(r => setImmediate(r));
+  return { input, mb, lines };
+}
+test('a mailbox of another version is refused, and the caller that asks is told once', async t => {
+  for (const other of [{ version: P.INPUT_VERSION - 1 }, { version: P.INPUT_VERSION + 1 }, { magic: 1 }]) {
+    let told = 0;
+    const g = await attachTo(t, other, { onRefused: () => { told++; } });
+    assert.equal(told, 1, JSON.stringify(other));
+    assert.equal(g.input.canQuit(), false);
+    assert.equal(g.mb[P.IM_ATTACHED], 0);
+  }
+});
+test('a refusal changes nothing for a caller that does not ask; the page\'s own version is not refused', async t => {
+  const g = await attachTo(t, { version: P.INPUT_VERSION + 1 });
+  assert.equal(g.input.status().attached, false);
+  assert.match(g.lines.join('\n'), /not ours: no input/);
+  // nor is it told of an event ring that somebody else writes: that says nothing of the page's age
+  for (const owner of [0, 2]) {
+    let told = 0;
+    await attachTo(t, { owner }, { onRefused: () => { told++; } });
+    assert.equal(told, 0, `owner ${owner}`);
+  }
+});

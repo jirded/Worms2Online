@@ -101,3 +101,10 @@ test('touch: full screen is offered to a game played by touch in the window, whe
   assert.equal(D.offersFullscreen(guest), true);
   for (const not of [{ playing: false }, { full: true }, { enabled: false }, { declined: true }]) assert.equal(D.offersFullscreen({ ...guest, ...not }), false, JSON.stringify(not));
 });
+test('touch: decided at a match\'s first round and kept while the match goes on', () => {
+  assert.equal(D.touchForRound(false, false, 'auto', true), true);     // no match yet: as the setting and the pointer say
+  assert.equal(D.touchForRound(false, true, 'auto', false), false);    // the match before was played by touch: no matter
+  assert.equal(D.touchForRound(true, true, 'auto', false), true);      // a mouse was plugged into the tablet between rounds
+  assert.equal(D.touchForRound(true, false, 'auto', true), false);
+  assert.equal(D.touchForRound(true, true, 'off', false), true);
+});

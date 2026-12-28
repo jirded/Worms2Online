@@ -109,13 +109,15 @@ long metal_frames(void){ return (long)g_frames; }     /* the runtime's frame cou
  * burst now and then, and the page that had loaded first never got out of its loading picture. */
 int w2_dplay_open(void);                              /* dplay.c */
 int vclock_stall_runs_real(void){ return g_frames == 0 || w2_dplay_open(); }
-/* A machine that joined a network game runs the ticks the host deals out, by its own clock.  The time of a frame
- * that took seconds (the browser stopped by the phone for a moment) is lost to it, and the game then plays
- * behind the others for the rest of the match: win32.c's clock then runs fast for as long as the host's messages
- * come faster than it makes them (vclock_tick). */
-int w2_dplay_joined(void); uint32_t w2_dplay_news(void);   /* dplay.c */
-int vclock_owes_stalls(void){ return w2_dplay_joined(); }
+/* In a network game the machine whose player's turn it is deals the game's ticks out, and the others run them
+ * by their own clocks.  The time of a frame that took seconds (the browser stopped by the phone for a moment) is
+ * lost to such a machine, and the game then plays behind the others until the turn changes (and they then wait
+ * that long for it): win32.c's clock then runs fast for as long as the dealer's messages come faster than it
+ * makes them (vclock_tick).  Never on the machine that deals: the others could not follow it. */
+int w2_dplay_role(void); uint32_t w2_dplay_news(void), w2_dplay_dealt(void);   /* dplay.c */
+int vclock_owes_stalls(void){ return w2_dplay_role(); }
 uint32_t vclock_supply(void){ return w2_dplay_news(); }
+uint32_t vclock_dealt(void){ return w2_dplay_dealt(); }
 /* the screen's size for GetSystemMetrics and the page's mouse mapping (runtime/web/input_web.c) */
 void metal_game_size(unsigned *w, unsigned *h){ if (w) *w = g_mode_w; if (h) *h = g_mode_h; }
 
@@ -220,7 +222,7 @@ static void present(int flip){
     g_frames++;
     /* W2_STALL=<frame>:<ms>: the thread that shows the frames stands still for that long (4 s when no time is
      * given) at that frame, reading no clock, as a machine does whose system stopped the program for a moment (a
-     * test's: what a joiner of a network game does afterwards, win32.c vclock_tick) */
+     * test's: what a machine of a network game does afterwards, win32.c vclock_tick) */
     { static long at = -1, ms;
       if (at < 0){ const char *e = getenv("W2_STALL"); at = 0;
                    if (e && *e){ at = atol(e); if (at < 0) at = 0; const char *c = strchr(e, ':'); ms = c ? atol(c + 1) : 4000; if (ms < 0) ms = 0; } }

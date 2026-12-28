@@ -93,12 +93,16 @@ deploy/vps_build.sh /srv/worms2/game     # (or game-src, while it is still there
 systemctl restart worms2-web
 ```
 
-A restart ends the rooms and the matches being played: the players' pages say that the connection was lost.
+Update when nobody plays. A restart ends the rooms and the matches being played: the players' pages say that the
+connection was lost. And from this version on the page and the game module go together: the page's input refuses a
+module of another version. A page loaded before the update must be loaded again before its next game. Pages from this
+version on say so themselves ("This page and the game are of different versions: load the page again."); an
+older one starts the game, which then takes no key and no click.
 
 A player whose page shows no sign of life for 20 seconds (a phone freezes a page that is put away) is dropped from
 the match, and the others play on. The relay in the server decides that, so a change of it (`web-w2/relay.mjs`)
-works only after the server is restarted. Pages loaded before the restart keep working: they send no sign of life
-and are never dropped by this rule.
+works only after the server is restarted. Pages older than this rule never send a sign of life, and the relay leaves
+them alone: it never drops them for their silence.
 
 ## Rooms announced on a Discord server (if the site has one)
 

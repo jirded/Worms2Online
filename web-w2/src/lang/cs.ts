@@ -88,6 +88,7 @@ export const cs: Table = {
   "This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project's server.":
     'Stránka není izolovaná (cross-origin isolation), takže hra nemůže sdílet paměť mezi svými vlákny. Otevři ji ze serveru projektu.',
   'This browser has no private file storage (OPFS), which the saves need.': 'Prohlížeč nemá soukromé úložiště souborů (OPFS), které hra potřebuje k ukládání.',
+  'This page and the game are of different versions: load the page again.': 'Tato stránka a hra jsou různých verzí: načti stránku znovu.',
   '  (first to {0})': (n: number) => `  (na ${n} ${pl(n, 'vítězné kolo', 'vítězná kola', 'vítězných kol')})`,
   'Team {0}': 'Tým {0}',
   '{0} of {1}': '{0} z {1}',
@@ -181,8 +182,11 @@ export const cs: Table = {
   'Always': 'Vždy',
   'Never': 'Nikdy',
   'The game as it was: 640×480, no zooming.': 'Hra, jak bývala: 640×480, bez přibližování.',
-  'A larger picture shows more of the terrain; "This window" is the size the window has when you press Play. Full screen: hold Esc to leave it (a short Esc is the menu of the game). Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.':
-    'Větší obraz ukáže víc terénu; „Toto okno“ je velikost, jakou má okno ve chvíli, kdy stiskneš Hrát. Celá obrazovka: opustíš ji podržením Esc (krátké Esc je nabídka hry). Přiblížení: kolečko myši nebo + a − na numerické klávesnici; End nebo prostřední tlačítko ukáže zase všechno.',
+  'A larger picture shows more of the terrain; "This window" is the size the window has when you press Play.':
+    'Větší obraz ukáže víc terénu; „Toto okno“ je velikost, jakou má okno ve chvíli, kdy stiskneš Hrát.',
+  'Full screen: hold Esc to leave it (a short Esc is the menu of the game).': 'Celá obrazovka: opustíš ji podržením Esc (krátké Esc je nabídka hry).',
+  'Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.':
+    'Přiblížení: kolečko myši nebo + a − na numerické klávesnici; End nebo prostřední tlačítko ukáže zase všechno.',
   'game': 'hra',
   'Computer': 'Počítač',
   'Fast turns': 'Rychlé tahy',

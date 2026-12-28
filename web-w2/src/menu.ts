@@ -274,7 +274,8 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
     root.replaceChildren(matchPanel, el('section', { className: 'panel' }, el('h2', { textContent: tx('picture') }),
       el('div', { className: 'fields' },
         field(tx('Size'), sizeSelect = select(screenOptions(), st.display.screen, tx('Size of the picture'), v => { st.display.screen = v as ScreenChoice; render(); keep(); })),
-        field(tx('Full screen'), select(onOff, st.display.fullscreen ? '1' : '0', tx('Full screen while playing'), v => { st.display.fullscreen = v === '1'; render(); keep(); })),
+        // not where the browser has no full screen for a page (Safari on a phone)
+        ...(document.fullscreenEnabled ? [field(tx('Full screen'), select(onOff, st.display.fullscreen ? '1' : '0', tx('Full screen while playing'), v => { st.display.fullscreen = v === '1'; render(); keep(); }))] : []),
         field(tx('Zoom'), select(onOff, st.display.zoom && st.display.screen !== 'original' ? '1' : '0', tx('Zooming'), v => { st.display.zoom = v === '1'; keep(); },
           st.display.screen === 'original')),
         field(tx('Stretched'), select([['1', tx('Smooth')], ['0', tx('Sharp pixels')]], st.display.smooth ? '1' : '0', tx('How the picture is stretched to the window'), v => { st.display.smooth = v === '1'; keep(); })),
@@ -286,7 +287,9 @@ export function mountMenu(root: HTMLElement, onChange: () => void = () => {}): M
       ),
       el('p', { className: 'note', textContent: st.display.screen === 'original'
         ? tx('The game as it was: 640×480, no zooming.')
-        : tx('A larger picture shows more of the terrain; "This window" is the size the window has when you press Play. Full screen: hold Esc to leave it (a short Esc is the menu of the game). Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.') }),
+        : [tx('A larger picture shows more of the terrain; "This window" is the size the window has when you press Play.'),
+          ...(document.fullscreenEnabled ? [tx('Full screen: hold Esc to leave it (a short Esc is the menu of the game).')] : []),
+          tx('Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.')].join(' ') }),
       ), el('section', { className: 'panel' }, el('h2', { textContent: tx('game') }),
       el('div', { className: 'fields' },
         field(tx('Computer'), select([['1', tx('Fast turns')], ['0', tx('Thinks first')]], st.display.fastCpu ? '1' : '0', tx('How the computer plays its turns'), v => { st.display.fastCpu = v === '1'; keep(); })),

@@ -12,12 +12,12 @@
 //                     host's own terrain made by another version it cannot say Ready (a test of that refusal)
 // While a game runs: Home opens the page's bar (full screen, frame rate, quit).
 // Every log line also goes to the server (POST /log), which appends it to out/web-w2-browser.log.
-import { startGame, type RunningGame } from './game';
+import { OtherVersion, startGame, type RunningGame } from './game';
 import { flushTracks, track } from './track';
 import { endData, startData } from './trackdata';
 import { countLine, type Count } from './playing';
 import { coarsePointer, mountMenu, LAST_TERRAIN } from './menu';
-import { fullscreenStays, offersFullscreen, touchWanted, type Sizes } from './display';
+import { fullscreenStays, offersFullscreen, touchForRound, type Sizes } from './display';
 import { mountTouch, type TouchHandle } from './touch';
 import { mountLandscape, mountStars } from './landscape';
 import { renderRoster } from './roster';
@@ -57,8 +57,9 @@ function log(s: string) {
 /** whether the server takes the page's log lines: the local one does (it says so in /server.json), the public
  *  site's does not, and there no line leaves the browser (the log dialog still has them).  Not known yet: kept. */
 let serverLog: boolean | null = null;
-/** whether the server's relay knows a page's sign of life (/server.json too): an old one closes the link for it */
-let serverAlive = false;
+/** whether the server's relay knows a page's sign of life (/server.json too): an old one closes the link for it.
+ *  Not known (no answer yet, or none came): null, and a network round asks again before it starts (run) */
+let serverAlive: boolean | null = null;
 function flush() {
   flushTimer = 0;
   if (serverLog === false) { pending = []; return; }
@@ -67,9 +68,8 @@ function flush() {
   const body = pending.join('\n'); pending = [];
   void fetch('/log', { method: 'POST', body, keepalive: true }).catch(() => { /* no server log: the page's is enough */ });
 }
-void fetch('/server.json').then(r => r.ok ? r.json() : null).catch(() => null).then((s: { log?: boolean; contact?: string; alive?: boolean } | null) => {
-  serverLog = !!s?.log;
-  serverAlive = !!s?.alive;
+const askServer = () => fetch('/server.json').then(r => r.ok ? r.json() : null).catch(() => null).then((s: { log?: boolean; contact?: string; alive?: boolean } | null) => {
+  if (s) { serverLog = !!s.log; serverAlive = !!s.alive; } else serverLog ??= false;
   flush();
   // where rights holders write to, when the server names an address.  An address is a link to write to it;
   // anything else (one written out of a harvester's reach, like legal[at]worms.example) is shown as it is.
@@ -81,6 +81,7 @@ void fetch('/server.json').then(r => r.ok ? r.json() : null).catch(() => null).t
     document.getElementById('rights')!.hidden = false;
   }
 });
+void askServer();
 window.addEventListener('error', e => log(`[page] error: ${e.message} (${e.filename}:${e.lineno})`));
 window.addEventListener('unhandledrejection', e => log(`[page] unhandled: ${e.reason}`));
 document.addEventListener('securitypolicyviolation', e => log(`[page] not allowed by the page's policy: ${e.violatedDirective} ${e.blockedURI} (${e.sourceFile ?? ''}:${e.lineNumber})`));
@@ -90,19 +91,25 @@ const playBtn = $<HTMLButtonElement>('play'), status = $('status'), stage = $('s
 const canvas = $<HTMLCanvasElement>('screen'), bar = $('bar'), fpsEl = $('fps');
 function say(text: string, kind: 'idle' | 'busy' | 'bad' = 'idle') { status.textContent = text; status.dataset.kind = kind; }
 
+/** a game has refused this page's input (game.ts OtherVersion): nothing can be played until the page is loaded again */
+let outdated = false;
 function problem(): string | null {
   if (!window.isSecureContext) return t('This page needs a secure address (https or localhost).');
   if (!(window as any).crossOriginIsolated || typeof SharedArrayBuffer === 'undefined')
     return t('This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project\'s server.');
   if (!navigator.storage?.getDirectory) return t('This browser has no private file storage (OPFS), which the saves need.');
+  if (outdated) return t('This page and the game are of different versions: load the page again.');
   return null;
 }
 
 let game: RunningGame | null = null, module: WebAssembly.Module | null = null;
 /** the game that is being started or runs is played by touch: decided in run(), false when it is over */
 let touchNow = false;
-/** the same for the match: as its last round was started, until the match is over (setSession) */
+/** the same for the match: decided at its first round (display.ts touchForRound), until the match is over (setSession) */
 let touchMatch = false;
+/** lets the screen sleep again (keepAwake); null while it is not held awake.  Held from the first round of a match played
+ *  by touch until the match is over (setSession): a guest waits for the next round without touching the screen */
+let letSleep: (() => void) | null = null;
 /** the player has sent the offer of full screen away (#fsask-x): not shown again until the match is over */
 let fsDeclined = false;
 /** the touch layer of the game that runs (touch.ts); null when it is not played by touch */
@@ -186,6 +193,7 @@ function setSession(s: Session | null) {
   if (!s) {                                              // the match is over, or abandoned, or its room was left
     fsDeclined = false;
     dropMusic();
+    letSleep?.(); letSleep = null;
     if (touchMatch) { touchMatch = false; leaveFullscreen(); }
   }
   refresh();
@@ -532,9 +540,9 @@ async function holdSideways() {
   const ask = async () => { try { await o.lock!('landscape'); } catch (e) { log(`[page] the screen is not held sideways: ${e}`); } };
   await Promise.race([ask(), new Promise(r => setTimeout(r, 2000))]);
 }
-/** Keeps the screen awake while a game is played by touch (nobody touches it during the others' turns).  The
- *  browser takes that back when the page is hidden, so it is asked for again when the page is seen.  Returns how to
- *  let the screen sleep again.  Never throws; what fails is logged once. */
+/** Keeps the screen awake while a match is played by touch (nobody touches it during the others' turns, nor while the
+ *  host has yet to start the next round).  The browser takes that back when the page is hidden, so it is asked for
+ *  again when the page is seen.  Returns how to let the screen sleep again.  Never throws; what fails is logged once. */
 function keepAwake(): () => void {
   if (!navigator.wakeLock) { log('[page] the screen cannot be kept awake in this browser'); return () => {}; }
   let on = true, said = false, held: WakeLockSentinel | null = null;
@@ -588,7 +596,7 @@ let settled: Promise<void> = Promise.resolve();
 let roundRefused: string | null = null;
 async function hostStart() {
   if (!online) return;
-  const failed = (why: string) => { leaveFullscreen(); say(why, 'bad'); busy = false; refresh(); afterGame(); };   // as in run
+  const failed = (why: string) => { if (!keepFullscreen()) leaveFullscreen(); say(why, 'bad'); busy = false; refresh(); afterGame(); };   // as when a round is over
   busy = true; refresh();
   say(t('Setting up the match…'), 'busy');
   try {
@@ -687,7 +695,7 @@ async function run(prepare: (folder: Manifest) => Promise<Sizes | null>, network
   let reached = 'module';                                  // how far the start came, for the statistics
   // inside the click (when there was one): the sound may start, and the music later (a room's round: keepMusic)
   const audio = new AudioContext({ latencyHint: 'interactive' }), music = takeMusic();
-  const touch = touchNow = touchMatch = touchWanted(menu.state().display.touch, coarsePointer());
+  const touch = touchNow = touchMatch = touchForRound(!!session, touchMatch, menu.state().display.touch, coarsePointer());
   try {
     // inside the click too: the page may go full screen.  First of all, because the picture's size is taken
     // from the viewport (prepareMatch), which is then the screen.
@@ -713,13 +721,15 @@ async function run(prepare: (folder: Manifest) => Promise<Sizes | null>, network
     if (language() !== 'en' && await gameLanguage(folder, language(), log)) env.W2_LANG = language();
     canvas.classList.toggle('smooth', display.smooth);
     for (const e of q.getAll('env')) { const i = e.indexOf('='); if (i > 0) env[e.slice(0, i)] = e.slice(i + 1); }
+    // the server has not said yet what its relay knows: asked once more, for three seconds at most
+    if (network && serverAlive === null) await Promise.race([askServer(), new Promise(r => setTimeout(r, 3000))]);
     if (touch) document.body.dataset.touch = '1';
     stage.hidden = false; start.hidden = true;
     reached = 'game';
     let dropped = false;                                 // the relay took this page out of the match (it was away)
     const g = game = await startGame({
       module, canvas, audio, music, env, log, network, touch,
-      alive: serverAlive, onDropped: () => { dropped = true; },
+      alive: !!serverAlive, onDropped: () => { dropped = true; },
       tracks: tracksOf(folder.files.map(f => f.p)), musicVolume: menu.state().music / 100,
       onSize: (w, h) => { canvas.style.setProperty('--game-aspect', String(w / h)); log(`[page] the picture is ${w}x${h}`); },
     });
@@ -741,7 +751,7 @@ async function run(prepare: (folder: Manifest) => Promise<Sizes | null>, network
     say(t('Running.'), 'busy');
     let settle!: () => void;
     settled = new Promise(r => { settle = r; });
-    const letSleep = touch ? keepAwake() : null;
+    if (touch) letSleep ??= keepAwake();
     void g.exited.then(code => {
       game = null; (window as any).__game = null;
       setTouchLayer(null);
@@ -749,7 +759,6 @@ async function run(prepare: (folder: Manifest) => Promise<Sizes | null>, network
       online?.playing(null);
       clearInterval(sampling); window.removeEventListener('pagehide', leaving);
       const seconds = (performance.now() - began) / 1000;
-      letSleep?.();
       stage.hidden = true; start.hidden = false; bar.hidden = true;
       touchNow = false; delete document.body.dataset.touch;
       offerFullscreen();
@@ -761,6 +770,7 @@ async function run(prepare: (folder: Manifest) => Promise<Sizes | null>, network
     });
   } catch (e) {
     log(`[page] ${e}`);
+    if (e instanceof OtherVersion) outdated = true;
     track('game-fail', { mode, stage: reached, error: e instanceof Error ? e.name : typeof e });   // not its sentence: it may name a terrain
     game = null; stage.hidden = true; start.hidden = false;
     setTouchLayer(null);
@@ -769,7 +779,7 @@ async function run(prepare: (folder: Manifest) => Promise<Sizes | null>, network
     leaveFullscreen();
     void audio.close().catch(() => {});
     if (session && session.round === 1 && !session.wins.some(w => w)) setSession(null);   // a match that never began
-    say(String(e instanceof Error ? e.message : e), 'bad');
+    say(outdated ? problem()! : String(e instanceof Error ? e.message : e), 'bad');
     busy = false; refresh(); afterGame();
   }
 }
@@ -779,7 +789,7 @@ function afterGame() {
   removeRoomFile(log);                            // a room's terrain played here does not stay in the save folder
   if (online?.isHost() && !session) online.idle();
   if (idleAsked) roomIdle();
-  if (online?.inRoom() && !online.isHost() && session) say(t('The host starts the next round.'));
+  if (online?.inRoom() && !online.isHost() && session && !outdated) say(t('The host starts the next round.'));
 }
 playBtn.addEventListener('click', () => void play());
 endBtn.addEventListener('click', () => { if (!game && !busy) { setSession(null); resultEl.hidden = true; online?.idle(); ready(); } });
@@ -824,6 +834,7 @@ function toggleFullscreen() {
 }
 function quitGame() { bar.hidden = true; say(t('Closing the game…'), 'busy'); void game?.quit(); }
 $('full').addEventListener('click', toggleFullscreen);
+$('full').hidden = !document.fullscreenEnabled;         // not where the browser has none for a page (Safari on a phone)
 $('quit').addEventListener('click', quitGame);
 
 ready();

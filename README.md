@@ -64,8 +64,9 @@ menu of its own and writes the files the game reads.
   click (aiming, placing). The weapons panel and the Escape menu are shown enlarged while they are open.
 - The page's own views (the match's settings, rooms, the terrain editor, movies) fit a phone's width.
 - In an online match a player whose page is silent for more than 20 seconds (the phone asleep, the browser put
-  away for long) drops out, so the others are not left waiting; a shorter absence plays on, and a player whose
-  game stood still for a moment catches up with the others.
+  away for long) drops out, so the others are not left waiting. A shorter absence usually plays on (a page that the
+  browser itself has frozen loses its connection however short the pause), and a player whose game stood still for
+  a moment catches up with the others.
 - **Touch controls** among the picture's settings chooses them: automatically, always or never.
 
 **Not there yet:** new random terrain; objects and girders on one's own terrain; accounts and moderation.

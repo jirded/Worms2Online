@@ -15,6 +15,12 @@ const HOST_KIND_FB = 8, HOST_KIND_TICKER = 10, HOST_KIND_NET = 12;
  *  and 2 s to stop the game's threads, and some room */
 const QUIT_GRACE_MS = 12000;
 
+/** the game's input mailbox is not the one this page knows: the page and the module are of two versions, and the game
+ *  would run without a key or a click reaching it.  startGame ends it and throws this; main.ts says what to do */
+export class OtherVersion extends Error {
+  override name = 'OtherVersion';
+}
+
 export interface GameOptions {
   module: WebAssembly.Module;
   canvas: HTMLCanvasElement;
@@ -138,7 +144,10 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
     // The game draws its own cursor and moves it by the mouse's travel: the page takes the pointer at a click on
     // the picture (pointer lock).  Chrome gives the pointer back at Escape and keeps that key press to itself, so
     // the game's Escape (its menu) is sent from here when the lock ends that way.
-    const input = attachInput(proc, canvas, { log, pointerLock: true, fingers: o.touch ? 'none' : 'mouse', keepActive: !!o.network });
+    let otherVersion = false, refuse!: (e: Error) => void;
+    const refused = new Promise<never>((_, no) => { refuse = no; });
+    const input = attachInput(proc, canvas, { log, pointerLock: true, fingers: o.touch ? 'none' : 'mouse', keepActive: !!o.network,
+      onRefused: () => { otherVersion = true; refuse(new OtherVersion('the game\'s input is of another version than the page\'s')); } });
     undo.push(() => input.detach());
     let escAt = -1e9, ownRelease = false;
     const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape' && e.isTrusted) escAt = performance.now(); };
@@ -162,7 +171,9 @@ export async function startGame(o: GameOptions): Promise<RunningGame> {
     const fb = await Promise.race([
       proc.registered(HOST_KIND_FB),
       proc.exited.then(code => { throw new Error(`the game ended before its first frame (exit code ${code})`); }),
+      refused,                                             // the mailbox comes before the first frame (runtime/w2_web/main.c)
     ]);
+    if (otherVersion) await refused;                       // both were there already: the frame won the race
     log(`[page] first frame from the game at ${(performance.now() - t0).toFixed(0)} ms`);
     const s = present(proc, canvas, fb.ptr, o.onSize);
     undo.push(s.stop);

@@ -82,6 +82,10 @@ html:not([data-lang]) body { visibility: hidden; }
 @media (max-width: 900px), (pointer: coarse) {
   @container (max-width: 600px) { .trow { grid-template-columns: 1fr 1fr; } }
 }
+/* a browser without container queries (Safari 15 and older): by the window's width */
+@supports not (container-type: inline-size) {
+  @media (max-width: 560px) { .trow { grid-template-columns: 1fr 1fr; } }
+}
 /* a team's name as the game writes it over its worms: in the team's colour */
 #match input.tname { color: var(--team); border-color: var(--team); font-weight: 700; }
 .tvoicebox { display: flex; gap: 4px; min-width: 0; }

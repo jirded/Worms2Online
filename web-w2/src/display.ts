@@ -67,6 +67,12 @@ export function touchWanted(choice: TouchChoice, coarse: boolean): boolean {
   return choice === 'auto' ? coarse : choice === 'on';
 }
 
+/** Whether a round is played by touch: decided at the match's first round and kept while the match goes on (`matchOn`,
+ *  `before`: how it has been played), as another main pointer between two rounds (a mouse plugged into a tablet) would
+ *  change the picture's size in the middle of it */
+export const touchForRound = (matchOn: boolean, before: boolean, choice: TouchChoice, coarse: boolean): boolean =>
+  matchOn ? before : touchWanted(choice, coarse);
+
 /** whether the page stays full screen when a round is over: in touch mode while the match goes on (`matchOn`), as the
  *  next round could not always enter it again by itself.  Otherwise it is left after every round. */
 export const fullscreenStays = (touch: boolean, matchOn: boolean): boolean => touch && matchOn;

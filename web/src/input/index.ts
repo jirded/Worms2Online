@@ -88,6 +88,9 @@ export interface InputOptions {
   passThrough?: string[];
   /** the page's own use of the controller: its menu and dialogs (gamepad.ts) */
   padPage?: PadPage;
+  /** the game's mailbox is of another layout than this page knows (another INPUT_VERSION): the page is older or newer
+   *  than the module, and the game gets no input (default: that is only logged) */
+  onRefused?: () => void;
   log?: (s: string) => void;
 }
 export interface InputStats {
@@ -614,6 +617,7 @@ export function attachInput(proc: GameProcess, element: HTMLElement, opts: Input
     if (view[IM_MAGIC] !== INPUT_MAGIC || view[IM_VERSION] !== INPUT_VERSION) {
       log(`[input] mailbox at 0x${reg.ptr.toString(16)}: magic 0x${(view[IM_MAGIC] >>> 0).toString(16)} version ${view[IM_VERSION]}, not ours: no input`);
       refused = true; unquittable();
+      opts.onRefused?.();
       return;
     }
     // the event ring has one writer: the page, unless the game's own driver

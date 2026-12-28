@@ -85,6 +85,7 @@ export const de: Table = {
   "This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project's server.":
     'Diese Seite ist nicht isoliert (cross-origin isolation), deshalb kann das Spiel keinen Speicher zwischen seinen Threads teilen. Öffne sie über den Server des Projekts.',
   'This browser has no private file storage (OPFS), which the saves need.': 'Dieser Browser hat keinen privaten Dateispeicher (OPFS), den das Spiel zum Speichern braucht.',
+  'This page and the game are of different versions: load the page again.': 'Diese Seite und das Spiel haben verschiedene Versionen: Lade die Seite neu.',
   '  (first to {0})': (n: number) => `  (wer zuerst ${n} ${n === 1 ? 'Runde' : 'Runden'} gewinnt)`,
   'Team {0}': 'Team {0}',
   '{0} of {1}': '{0} von {1}',
@@ -178,8 +179,11 @@ export const de: Table = {
   'Always': 'Immer',
   'Never': 'Nie',
   'The game as it was: 640×480, no zooming.': 'Das Spiel, wie es war: 640×480, ohne Zoomen.',
-  'A larger picture shows more of the terrain; "This window" is the size the window has when you press Play. Full screen: hold Esc to leave it (a short Esc is the menu of the game). Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.':
-    'Ein größeres Bild zeigt mehr vom Gelände; „Dieses Fenster“ ist die Größe, die das Fenster hat, wenn du Spielen drückst. Vollbild: Esc gedrückt halten, um es zu verlassen (ein kurzes Esc ist das Menü des Spiels). Zoom: das Mausrad oder + und − auf dem Ziffernblock; Ende oder die mittlere Taste zeigt wieder alles.',
+  'A larger picture shows more of the terrain; "This window" is the size the window has when you press Play.':
+    'Ein größeres Bild zeigt mehr vom Gelände; „Dieses Fenster“ ist die Größe, die das Fenster hat, wenn du Spielen drückst.',
+  'Full screen: hold Esc to leave it (a short Esc is the menu of the game).': 'Vollbild: Esc gedrückt halten, um es zu verlassen (ein kurzes Esc ist das Menü des Spiels).',
+  'Zoom: the mouse wheel or + and − on the number pad; End or the middle button shows all of it again.':
+    'Zoom: das Mausrad oder + und − auf dem Ziffernblock; Ende oder die mittlere Taste zeigt wieder alles.',
   'game': 'Spiel',
   'Computer': 'Computer',
   'Fast turns': 'Schnelle Züge',
