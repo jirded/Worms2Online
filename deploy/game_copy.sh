@@ -7,7 +7,9 @@
 #
 # Taken:  worms2.exe (the game reads its own headers), wkReSolution.dll (W2-Plus's module, run with the game),
 #         Data/Filter.FTR, Data/Gfx, Data/LEVEL, Data/Water, Data/Wav (the game's pictures, terrain and water
-#         themes, sounds and voices), Data/land.dat (the terrain of "the original game's last terrain"),
+#         themes, sounds and voices), Data/Import (W2-Plus's: the themes of the ready-made terrains, which
+#         name them as data\Import\...; a terrain whose theme is not there ends the game while it loads),
+#         Data/land.dat (the terrain of "the original game's last terrain"),
 #         Levels/ (the ready-made terrains), Options/ and Weapons/ (the schemes), music/, language.txt with
 #         the *.dw2lang files (W2-Plus's: the game's sentences in another language, for a page in it), and the
 #         folder's own *.mp4 (the game's movies as GOG has them, 66 MB: the page plays them, and offers them
@@ -37,6 +39,9 @@ D="$(find_ci 1 Data '*')"; [ -n "$D" ] || { echo "missing: Data"; exit 1; }
 INC+=("--include=/$D/")
 for n in Filter.FTR land.dat; do f="$(cd "$SRC/$D" && find . -maxdepth 1 -iname "$n" | sed 's|^\./||' | head -1)"; [ -n "$f" ] && INC+=("--include=/$D/$f") || { echo "missing: $D/$n"; exit 1; }; done
 for n in Gfx LEVEL Water Wav; do f="$(cd "$SRC/$D" && find . -maxdepth 1 -iname "$n" | sed 's|^\./||' | head -1)"; [ -n "$f" ] && INC+=("--include=/$D/$f/***") || { echo "missing: $D/$n"; exit 1; }; done
+# the themes of the ready-made terrains (Levels/Import): nearly every one of them names a folder of Data/Import
+f="$(cd "$SRC/$D" && find . -maxdepth 1 -iname Import | sed 's|^\./||' | head -1)"
+[ -n "$f" ] && INC+=("--include=/$D/$f/***") || echo "not there: $D/Import (the ready-made terrains that name a theme of it will not load)"
 for n in Levels Options Weapons music; do f="$(find_ci 1 "$n" '*')"; [ -n "$f" ] && INC+=("--include=/$f/***") || echo "not there (the page does without): $n"; done
 rsync -a --delete --delete-excluded --prune-empty-dirs --exclude='.*' --exclude='*.ini' --exclude='*.log' --exclude='Thumbs.db' "${INC[@]}" --exclude='*' "$SRC/" "$DST/"
 # The original front end's own scheme, "Default": frontend.exe carries it and is not copied, so its rules and
