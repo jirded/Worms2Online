@@ -85,8 +85,9 @@ export const cs: Table = {
 
   // ---- main.ts
   'This page needs a secure address (https or localhost).': 'Stránka potřebuje zabezpečenou adresu (https nebo localhost).',
-  "This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project's server.":
-    'Stránka není izolovaná (cross-origin isolation), takže hra nemůže sdílet paměť mezi svými vlákny. Otevři ji ze serveru projektu.',
+  'This browser cannot run the game. It is most likely the browser built into an app (Facebook, Messenger, Instagram): open the page in Chrome, Safari or another full browser.':
+    'Tento prohlížeč hru nespustí. Nejspíš jde o prohlížeč vestavěný v aplikaci (Facebook, Messenger, Instagram): otevři stránku v Chromu, Safari nebo jiném plnohodnotném prohlížeči.',
+  'Open in Chrome': 'Otevřít v Chromu',
   'This browser has no private file storage (OPFS), which the saves need.': 'Prohlížeč nemá soukromé úložiště souborů (OPFS), které hra potřebuje k ukládání.',
   'This page and the game are of different versions: load the page again.': 'Tato stránka a hra jsou různých verzí: načti stránku znovu.',
   '  (first to {0})': (n: number) => `  (na ${n} ${pl(n, 'vítězné kolo', 'vítězná kola', 'vítězných kol')})`,

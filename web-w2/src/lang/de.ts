@@ -82,8 +82,9 @@ export const de: Table = {
 
   // ---- main.ts
   'This page needs a secure address (https or localhost).': 'Diese Seite braucht eine sichere Adresse (https oder localhost).',
-  "This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project's server.":
-    'Diese Seite ist nicht isoliert (cross-origin isolation), deshalb kann das Spiel keinen Speicher zwischen seinen Threads teilen. Öffne sie über den Server des Projekts.',
+  'This browser cannot run the game. It is most likely the browser built into an app (Facebook, Messenger, Instagram): open the page in Chrome, Safari or another full browser.':
+    'Dieser Browser kann das Spiel nicht starten. Wahrscheinlich ist es der eingebaute Browser einer App (Facebook, Messenger, Instagram): Öffne die Seite in Chrome, Safari oder einem anderen vollwertigen Browser.',
+  'Open in Chrome': 'In Chrome öffnen',
   'This browser has no private file storage (OPFS), which the saves need.': 'Dieser Browser hat keinen privaten Dateispeicher (OPFS), den das Spiel zum Speichern braucht.',
   'This page and the game are of different versions: load the page again.': 'Diese Seite und das Spiel haben verschiedene Versionen: Lade die Seite neu.',
   '  (first to {0})': (n: number) => `  (wer zuerst ${n} ${n === 1 ? 'Runde' : 'Runden'} gewinnt)`,

@@ -49,6 +49,8 @@
         <!-- The page's views (main.ts sets body[data-view]; style.css shows what belongs to each): home, the first
              choice; local, a match at this computer; rooms, new, room: online play (src/online.ts); movies; lands,
              one's own terrains (src/landlist.ts); editor, the terrain editor opened from them (src/editor.ts). -->
+        <!-- shown when this browser cannot run the game (main.ts): on a phone nearly always an app's built-in browser -->
+        <p id="cannot" hidden><span id="cannot-why"></span> <a id="open-chrome" hidden data-t>Open in Chrome</a></p>
         <nav id="home" aria-label="What to play" data-ta>
           <button id="go-local" type="button" class="choice">
             <strong data-t>Local game</strong>

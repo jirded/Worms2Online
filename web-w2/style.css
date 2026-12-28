@@ -120,6 +120,9 @@ h2 + .fields { margin-top: 0; }
 /* ---- the page's views (body[data-view], set by main.ts).  home: the first choice alone; local: the match at
    this computer; rooms: the list of rooms alone; new: a room's settings and its match; room: in a room;
    movies: the game's movies alone; lands: one's own terrains alone; editor: the terrain editor alone. */
+#cannot { margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--bad); border-radius: 12px; background: var(--box); color: var(--text); font-size: 16px; line-height: 1.45; }
+#cannot[hidden], #open-chrome[hidden] { display: none; }
+#open-chrome { display: block; width: fit-content; margin-top: 12px; padding: 11px 18px; border-radius: 10px; background: var(--gold); color: var(--gold-ink); font-weight: 800; text-decoration: none; }
 #home { display: none; grid-template-columns: 1fr 1fr; gap: 20px; }
 body[data-view="home"] #home { display: grid; }
 body[data-view="home"] :is(#backrow, #result, #online, #match, .side) { display: none; }

@@ -96,7 +96,7 @@ let outdated = false;
 function problem(): string | null {
   if (!window.isSecureContext) return t('This page needs a secure address (https or localhost).');
   if (!(window as any).crossOriginIsolated || typeof SharedArrayBuffer === 'undefined')
-    return t('This page is not cross-origin isolated, so the game cannot share memory between its threads. Open it from the project\'s server.');
+    return t('This browser cannot run the game. It is most likely the browser built into an app (Facebook, Messenger, Instagram): open the page in Chrome, Safari or another full browser.');
   if (!navigator.storage?.getDirectory) return t('This browser has no private file storage (OPFS), which the saves need.');
   if (outdated) return t('This page and the game are of different versions: load the page again.');
   return null;
@@ -842,6 +842,23 @@ void gameFolder().catch(e => { log(`[page] ${e}`); track('load-fail', { error: e
 mountLandscape($<HTMLCanvasElement>('land'));
 mountStars($('stars'));
 log(`[page] loaded: ${navigator.userAgent}`);
+// A browser that cannot run the game is told so above the page's choices, not only under Play.  On a phone it is
+// nearly always an app's built-in browser (the statistics: 16 of 18 such Android visits came through Facebook's link
+// page), and Android can be asked to open the page in Chrome itself.  The address's part after # does not travel in
+// such a link (an invitation's password has to be typed again).
+{
+  const why = problem(), noMemory = window.isSecureContext && (!(window as any).crossOriginIsolated || typeof SharedArrayBuffer === 'undefined');
+  if (why) {
+    $('cannot-why').textContent = why;
+    $('cannot').hidden = false;
+    if (noMemory && /Android/.test(navigator.userAgent)) {
+      const a = $<HTMLAnchorElement>('open-chrome');
+      a.href = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+      a.hidden = false;
+      a.addEventListener('click', () => track('open-chrome'));
+    }
+  }
+}
 if (problem()) track('unsupported', { missing: !window.isSecureContext ? 'https' : !(window as any).crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ? 'shared memory' : 'file storage' });
 // the links out of the page, wherever they are shown
 document.addEventListener('click', e => {
